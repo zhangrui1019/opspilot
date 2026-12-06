@@ -1,68 +1,137 @@
-import 'dotenv/config';
-import Fastify from 'fastify';
+import Fastify, { type FastifyError } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { config } from './config.js';
+import { AppError } from './errors.js';
+import { startBot } from './bot.js';
 import {
   completeTask,
   createTask,
-  DEFAULT_TENANT_ID,
   initialize,
   listTasks,
+  pool,
   summary
 } from './db.js';
-import { startBot } from './bot.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(__dirname, '..');
-const port = Number(process.env.PORT || 3000);
+const publicDir = path.resolve(__dirname, '..', 'public');
+const tenantId = config.defaultTenantId;
 
 const app = Fastify({ logger: true });
+
+/**
+ * Convert validation and domain errors to stable API responses. Unknown errors
+ * are logged with the request id and return a generic 500 without internals.
+ */
+app.setErrorHandler((error: FastifyError, request, reply) => {
+  if (error.validation) {
+    return reply.code(400).send({ error: 'Invalid request', details: error.validation });
+  }
+  if (error instanceof AppError) {
+    return reply.code(error.statusCode).send({ error: error.message, code: error.code });
+  }
+  // Preserve well-formed 4xx errors from Fastify (e.g. 415 unsupported media
+  // type) instead of turning them into a misleading 500.
+  if (typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500) {
+    return reply.code(error.statusCode).send({ error: error.message, code: error.code });
+  }
+  request.log.error(error);
+  return reply.code(500).send({ error: 'Internal server error' });
+});
 
 await initialize();
 
 await app.register(fastifyStatic, {
-  root: path.join(root, 'public'),
+  root: publicDir,
   prefix: '/'
 });
 
 app.get('/api/health', async () => ({ ok: true, name: 'opspilot', version: '0.1.0' }));
-app.get('/api/summary', async () => summary(DEFAULT_TENANT_ID));
-app.get('/api/tasks', async (req) => {
-  const openOnly = (req.query as { open?: string })?.open === 'true';
+
+app.get('/api/summary', async () => summary(tenantId));
+
+app.get('/api/tasks', async (request) => {
+  const query = request.query as { open?: string };
+  const openOnly = query.open === 'true';
   return {
-    tasks: await listTasks(DEFAULT_TENANT_ID, openOnly),
-    summary: await summary(DEFAULT_TENANT_ID)
+    tasks: await listTasks(tenantId, openOnly),
+    summary: await summary(tenantId)
   };
 });
-app.post('/api/tasks', async (req, reply) => {
-  const body = req.body as { title?: string; assignee?: string; dueAt?: string };
-  if (!body?.title?.trim()) {
-    return reply.code(400).send({ error: 'title is required' });
+
+app.post(
+  '/api/tasks',
+  {
+    schema: {
+      body: {
+        type: 'object',
+        required: ['title'],
+        additionalProperties: false,
+        properties: {
+          title: { type: 'string', minLength: 1, maxLength: 160 },
+          assignee: { type: 'string', maxLength: 40 },
+          dueAt: { type: 'string', maxLength: 40 }
+        }
+      }
+    }
+  },
+  async (request) => {
+    const body = request.body as { title: string; assignee?: string; dueAt?: string };
+    const task = await createTask(tenantId, {
+      title: body.title,
+      assignee: body.assignee,
+      dueAt: body.dueAt,
+      source: 'web'
+    });
+    return { task, summary: await summary(tenantId) };
   }
-  const task = await createTask(DEFAULT_TENANT_ID, {
-    title: body.title,
-    assignee: body.assignee,
-    dueAt: body.dueAt,
-    source: 'web'
-  });
-  return { task, summary: await summary(DEFAULT_TENANT_ID) };
-});
-app.post('/api/tasks/:id/complete', async (req, reply) => {
-  const id = Number((req.params as { id: string }).id);
-  if (!Number.isFinite(id)) return reply.code(400).send({ error: 'invalid id' });
-  const task = await completeTask(DEFAULT_TENANT_ID, id);
-  if (!task) return reply.code(404).send({ error: 'task not found' });
-  return { task, summary: await summary(DEFAULT_TENANT_ID) };
-});
+);
 
-await app.listen({ port, host: '0.0.0.0' });
-app.log.info(`OpsPilot web: http://localhost:${port}`);
+app.post(
+  '/api/tasks/:id/complete',
+  {
+    schema: {
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string', pattern: '^[0-9]+$' } }
+      }
+    }
+  },
+  async (request, reply) => {
+    const rawId = (request.params as { id: string }).id;
+    if (!/^[0-9]+$/.test(rawId)) {
+      return reply.code(400).send({ error: 'Task id must be numeric', code: 'validation_error' });
+    }
+    const id = Number(rawId);
+    const task = await completeTask(tenantId, id);
+    if (!task) return reply.code(404).send({ error: 'Task not found', code: 'not_found' });
+    return { task, summary: await summary(tenantId) };
+  }
+);
 
-if (process.env.TELEGRAM_BOT_TOKEN) {
-  startBot(process.env.TELEGRAM_BOT_TOKEN).catch((err) => {
-    app.log.error(err, 'Telegram bot failed to start');
+await app.listen({ port: config.port, host: '0.0.0.0' });
+app.log.info(`OpsPilot web: http://localhost:${config.port}`);
+
+if (config.telegramBotToken) {
+  startBot(config.telegramBotToken).catch((error) => {
+    app.log.error(error, 'Telegram bot failed to start');
   });
 } else {
   app.log.info('TELEGRAM_BOT_TOKEN not set; web dashboard only');
 }
+
+/**
+ * Close HTTP first, then the database pool, so in-flight requests can finish.
+ * systemd sends SIGTERM on restart/deploy.
+ */
+async function shutdown(signal: string): Promise<void> {
+  app.log.info({ signal }, 'Shutting down');
+  await app.close();
+  await pool.end();
+  process.exit(0);
+}
+
+process.once('SIGINT', () => void shutdown('SIGINT'));
+process.once('SIGTERM', () => void shutdown('SIGTERM'));

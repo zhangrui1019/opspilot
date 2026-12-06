@@ -1,3 +1,5 @@
+// Framework-free dashboard. State lives in one object; render() is a pure
+// projection of state; all user-provided strings are escaped below.
 const state = {
   tasks: [],
   summary: null,
@@ -15,6 +17,7 @@ function escapeHtml(value) {
     .replaceAll("'", '&#039;');
 }
 
+// Format due dates for the owner dashboard; chat output has its own formatter.
 function fmtDue(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return 'No due date';
@@ -64,6 +67,7 @@ function render() {
   });
 }
 
+// Keep summary cards and the weekly panel in sync with the same task list.
 function renderSummary() {
   const s = state.summary;
   if (!s) return;
@@ -102,6 +106,8 @@ async function load() {
   }
 }
 
+// Completing a task is idempotent on the server; a full reload keeps the
+// dashboard consistent without optimistic-state complexity.
 async function completeTask(id) {
   try {
     const res = await fetch(`/api/tasks/${id}/complete`, { method: 'POST' });

@@ -15,6 +15,7 @@ const {
   pool,
   withTenant
 } = await import('./db.js');
+const { ValidationError } = await import('./errors.js');
 
 await initialize();
 
@@ -55,6 +56,25 @@ test('tenant B cannot see tenant A tasks', async () => {
     return rows;
   });
   assert.equal(leaked.length, 0);
+});
+
+test('rejects blank task titles', async () => {
+  await assert.rejects(
+    () => createTask(tenantA, { title: '   ' }),
+    (error) => error instanceof ValidationError
+  );
+});
+
+test('completing an already-done task is idempotent', async () => {
+  const task = await createTask(tenantA, {
+    title: 'Complete twice',
+    dueAt: '2030-01-01T10:00:00.000Z'
+  });
+  const first = await completeTask(tenantA, task.id);
+  const second = await completeTask(tenantA, task.id);
+  assert.equal(first?.status, 'done');
+  assert.equal(second?.status, 'done');
+  assert.equal(first?.completedAt, second?.completedAt);
 });
 
 after(async () => {

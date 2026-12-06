@@ -93,6 +93,11 @@ This is an MVP. There is **no authentication** on the web dashboard or API yet.
 Run it on a trusted LAN, behind a VPN, or put it behind an authenticated reverse proxy.
 Do not expose it directly to the public internet.
 
+## Architecture
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the request flow, tenant
+invariant (shared PostgreSQL + `tenant_id` + RLS), and how to add a feature.
+
 ## Roadmap
 
 - [x] Web dashboard + task list

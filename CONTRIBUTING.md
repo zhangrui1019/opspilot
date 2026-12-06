@@ -22,6 +22,15 @@ npm run build
 npm test
 ```
 
+## Coding standards
+
+- TypeScript strict mode; no `any` unless there is a comment explaining why.
+- Resolve tenant context from auth, never from request bodies.
+- Use `withTenant()` for every query against tenant tables.
+- Keep route handlers thin; SQL belongs in `src/repositories/`.
+- Comments should explain **why** (security invariant, trade-off), not narrate syntax.
+- Add a cross-tenant test when changing tenant-scoped behavior.
+
 ## Pull requests
 
 1. Open an issue first for anything larger than a small fix.

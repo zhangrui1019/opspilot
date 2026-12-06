@@ -12,11 +12,16 @@ function fmtDate(value: string): string {
   });
 }
 
+/** Single-line task representation shared by /today and /task replies. */
 function taskLine(t: Task): string {
   const mark = t.status === 'done' ? '✅' : new Date(t.dueAt).getTime() < Date.now() ? '🔴' : '•';
   return `${mark} #${t.id} ${t.title} — ${t.assignee} · ${fmtDate(t.dueAt)}`;
 }
 
+/**
+ * Parses the small due-date vocabulary supported by the chat bot.
+ * Falls back to `undefined`, which lets the repository choose the default.
+ */
 function parseDue(raw?: string): string | undefined {
   if (!raw) return undefined;
   const text = raw.trim();
@@ -40,6 +45,10 @@ function parseDue(raw?: string): string | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
 }
 
+/**
+ * Starts Telegram long polling. No webhook/public URL is required, which keeps
+ * self-hosting a single `docker compose up`.
+ */
 export async function startBot(token: string) {
   const bot = new Bot(token);
 
