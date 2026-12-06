@@ -25,6 +25,22 @@ export interface AuthSession {
   token: string;
 }
 
+export interface TeamMember {
+  userId: string;
+  email: string;
+  name: string;
+  role: string;
+  joinedAt: string;
+}
+
+export interface TeamInvite {
+  id: string;
+  email: string;
+  role: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
 const SESSION_DAYS = 30;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -212,6 +228,144 @@ export async function createTeam(token: string, name: string): Promise<Team> {
     client.release();
   }
   return { id: tenantId, name: teamName, slug, role: 'owner' };
+}
+
+async function membershipRole(userId: string, tenantId: string): Promise<string | null> {
+  const { rows } = await pool.query(
+    'SELECT role FROM team_members WHERE user_id = $1 AND tenant_id = $2',
+    [userId, tenantId]
+  );
+  return rows[0] ? String(rows[0].role) : null;
+}
+
+export async function listMembers(tenantId: string): Promise<TeamMember[]> {
+  const { rows } = await pool.query(
+    `SELECT m.user_id, u.email, u.name, m.role, m.created_at
+     FROM team_members m JOIN users u ON u.id = m.user_id
+     WHERE m.tenant_id = $1 ORDER BY m.created_at`,
+    [tenantId]
+  );
+  return rows.map((row) => ({
+    userId: String(row.user_id),
+    email: String(row.email),
+    name: String(row.name),
+    role: String(row.role),
+    joinedAt: new Date(String(row.created_at)).toISOString()
+  }));
+}
+
+export async function createInvite(
+  userId: string,
+  tenantId: string,
+  emailInput: string,
+  role = 'member'
+): Promise<{ invite: TeamInvite; token: string }> {
+  if ((await membershipRole(userId, tenantId)) !== 'owner') {
+    throw new AppError('Only the team owner can invite members', 403, 'forbidden');
+  }
+  const email = normalizeEmail(emailInput);
+  if (!EMAIL_RE.test(email)) throw new AppError('Enter a valid email', 400, 'validation_error');
+  if (!['member', 'owner'].includes(role)) role = 'member';
+
+  const existing = await pool.query(
+    `SELECT 1 FROM team_members m JOIN users u ON u.id = m.user_id
+     WHERE m.tenant_id = $1 AND u.email = $2`,
+    [tenantId, email]
+  );
+  if (existing.rowCount) throw new AppError('This person is already a member', 409, 'already_member');
+
+  const pending = await pool.query(
+    `SELECT 1 FROM team_invites
+     WHERE tenant_id = $1 AND email = $2 AND accepted_at IS NULL AND expires_at > now()`,
+    [tenantId, email]
+  );
+  if (pending.rowCount) throw new AppError('An invite is already pending', 409, 'invite_pending');
+
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const id = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const { rows } = await pool.query(
+    `INSERT INTO team_invites (id, tenant_id, email, role, token_hash, invited_by, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id, email, role, expires_at, created_at`,
+    [id, tenantId, email, role, tokenHash, userId, expiresAt]
+  );
+  return {
+    token,
+    invite: {
+      id: String(rows[0].id),
+      email: String(rows[0].email),
+      role: String(rows[0].role),
+      expiresAt: new Date(String(rows[0].expires_at)).toISOString(),
+      createdAt: new Date(String(rows[0].created_at)).toISOString()
+    }
+  };
+}
+
+export async function listInvites(userId: string, tenantId: string): Promise<TeamInvite[]> {
+  if ((await membershipRole(userId, tenantId)) !== 'owner') {
+    throw new AppError('Only the team owner can view invites', 403, 'forbidden');
+  }
+  const { rows } = await pool.query(
+    `SELECT id, email, role, expires_at, created_at
+     FROM team_invites
+     WHERE tenant_id = $1 AND accepted_at IS NULL AND expires_at > now()
+     ORDER BY created_at DESC`,
+    [tenantId]
+  );
+  return rows.map((row) => ({
+    id: String(row.id),
+    email: String(row.email),
+    role: String(row.role),
+    expiresAt: new Date(String(row.expires_at)).toISOString(),
+    createdAt: new Date(String(row.created_at)).toISOString()
+  }));
+}
+
+export async function acceptInvite(
+  token: string,
+  user: { id: string; email: string }
+): Promise<{ team: Team; role: string }> {
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const { rows } = await pool.query(
+    `SELECT i.*, t.name, t.slug
+     FROM team_invites i JOIN tenants t ON t.id = i.tenant_id
+     WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.expires_at > now()`,
+    [tokenHash]
+  );
+  const invite = rows[0];
+  if (!invite) throw new AppError('Invite is invalid or expired', 400, 'invalid_invite');
+  if (String(invite.email) !== normalizeEmail(user.email)) {
+    throw new AppError('This invite belongs to another email', 403, 'invite_wrong_user');
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO team_members (tenant_id, user_id, role) VALUES ($1, $2, $3)
+       ON CONFLICT (tenant_id, user_id) DO NOTHING`,
+      [invite.tenant_id, user.id, invite.role]
+    );
+    await client.query('UPDATE team_invites SET accepted_at = now() WHERE id = $1', [invite.id]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  return {
+    team: {
+      id: String(invite.tenant_id),
+      name: String(invite.name),
+      slug: invite.slug ? String(invite.slug) : null,
+      role: String(invite.role)
+    },
+    role: String(invite.role)
+  };
 }
 
 /** Local/demo only: attach a known user to the seeded tenant. */

@@ -47,6 +47,19 @@ const schema = `
   );
   CREATE INDEX IF NOT EXISTS idx_auth_sessions_expiry ON auth_sessions (expires_at);
 
+  CREATE TABLE IF NOT EXISTS team_invites (
+    id uuid PRIMARY KEY,
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    email text NOT NULL,
+    role text NOT NULL DEFAULT 'member',
+    token_hash text NOT NULL UNIQUE,
+    invited_by uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL,
+    accepted_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS idx_team_invites_tenant ON team_invites (tenant_id, accepted_at);
+
   CREATE TABLE IF NOT EXISTS tasks (
     id bigserial PRIMARY KEY,
     tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,

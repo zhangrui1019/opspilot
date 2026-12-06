@@ -1,9 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { AppError } from '../errors.js';
 import {
+  acceptInvite,
+  createInvite,
   createTeam,
   login,
   logout,
+  listInvites,
+  listMembers,
   register,
   resolveSession,
   switchTeam
@@ -146,6 +150,67 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
       if (!token) throw new AppError('Unauthorized', 401, 'unauthorized');
       const body = request.body as { name: string };
       return { team: await createTeam(token, body.name) };
+    }
+  );
+
+  app.get('/api/teams/members', async (request) => ({
+    members: await listMembers(request.auth!.tenantId)
+  }));
+
+  app.get('/api/teams/invites', async (request) => ({
+    invites: await listInvites(request.auth!.user.id, request.auth!.tenantId)
+  }));
+
+  app.post(
+    '/api/teams/invites',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['email'],
+          additionalProperties: false,
+          properties: {
+            email: { type: 'string', maxLength: 254 },
+            role: { type: 'string', enum: ['member', 'owner'] }
+          }
+        }
+      }
+    },
+    async (request) => {
+      const body = request.body as { email: string; role?: string };
+      const created = await createInvite(
+        request.auth!.user.id,
+        request.auth!.tenantId,
+        body.email,
+        body.role || 'member'
+      );
+      const origin = `${request.protocol}://${request.headers.host}`;
+      return {
+        invite: created.invite,
+        link: `${origin}/invite.html?token=${encodeURIComponent(created.token)}`
+      };
+    }
+  );
+
+  app.post(
+    '/api/teams/invites/accept',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['token'],
+          additionalProperties: false,
+          properties: { token: { type: 'string', minLength: 10, maxLength: 200 } }
+        }
+      }
+    },
+    async (request) => {
+      const body = request.body as { token: string };
+      const accepted = await acceptInvite(body.token, request.auth!.user);
+      return {
+        team: accepted.team,
+        session: await switchTeam(request.auth!.token, accepted.team.id).then(publicSession)
+      };
     }
   );
 }

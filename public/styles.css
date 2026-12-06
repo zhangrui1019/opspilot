@@ -67,7 +67,7 @@ button, input { font: inherit; }
 .team-box b { display: block; margin: 3px 0 8px; color: #f8fafc; font-size: 12px; }
 .team-box select { width: 100%; background: #0f172a; color: #e2e8f0; border-color: #334155; }
 .team-actions { display: flex; gap: 6px; margin-top: 8px; }
-.team-actions .btn { flex: 1; padding: 6px; font-size: 10.5px; color: #cbd5e1; border-color: #334155; }
+.team-actions .btn { flex: 1; padding: 6px 4px; font-size: 9.5px; color: #cbd5e1; border-color: #334155; }
 .sidebar-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; font-size: 11px; color: #64748b; }
 .main { flex: 1; min-width: 0; padding: 30px 38px 20px; }
 .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }

@@ -1,4 +1,8 @@
 const $ = (id) => document.getElementById(id);
+const next = (() => {
+  const value = new URLSearchParams(window.location.search).get('next');
+  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/';
+})();
 
 async function request(path, body) {
   const response = await fetch(path, {
@@ -19,7 +23,7 @@ function showError(error) {
 async function alreadySignedIn() {
   try {
     const response = await fetch('/api/auth/me');
-    if (response.ok) window.location.replace('/');
+    if (response.ok) window.location.replace(next);
   } catch {
     // Show the form when unauthenticated.
   }
@@ -33,7 +37,7 @@ $('login-form').addEventListener('submit', async (event) => {
       email: $('login-email').value,
       password: $('login-password').value
     });
-    window.location.replace('/');
+    window.location.replace(next);
   } catch (error) {
     showError(error);
   }
@@ -49,7 +53,7 @@ $('register-form').addEventListener('submit', async (event) => {
       email: $('reg-email').value,
       password: $('reg-password').value
     });
-    window.location.replace('/');
+    window.location.replace(next);
   } catch (error) {
     showError(error);
   }

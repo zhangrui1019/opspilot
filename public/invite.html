@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Join team · OpsPilot</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .invite-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+      .invite-card { width: min(420px, 100%); background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 28px; }
+      .invite-card h1 { font-size: 24px; margin: 0 0 6px; }
+      .invite-card p { color: var(--muted); font-size: 12px; line-height: 1.7; }
+      .invite-card .btn { width: 100%; margin-top: 14px; }
+    </style>
+  </head>
+  <body>
+    <main class="invite-wrap">
+      <section class="invite-card">
+        <h1>Join your team</h1>
+        <p>You were invited to an OpsPilot team. Accepting adds the team to your account.</p>
+        <button class="btn primary" id="accept">Accept invite</button>
+        <p class="form-error" id="error" hidden></p>
+      </section>
+    </main>
+    <script type="module" src="/invite.js"></script>
+  </body>
+</html>

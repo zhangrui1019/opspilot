@@ -70,8 +70,9 @@ With `SEED_DEMO=true`, a local demo owner is available:
 demo@opspilot.local / demo1234
 ```
 
-Set `SEED_DEMO=false` in production. Team invitations and password reset are
-not implemented yet.
+Set `SEED_DEMO=false` in production. Team owners can create a one-time invite
+link from the sidebar; email delivery is not implemented yet, so copy the link.
+Password reset is not implemented.
 
 ### Local development
 

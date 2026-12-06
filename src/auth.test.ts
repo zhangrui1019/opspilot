@@ -2,7 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialize } from './db.js';
 import { hashPassword, verifyPassword } from './auth/password.js';
-import { createTeam, login, register, resolveSession, switchTeam } from './auth/service.js';
+import {
+  acceptInvite,
+  createInvite,
+  createTeam,
+  listMembers,
+  login,
+  register,
+  resolveSession,
+  switchTeam
+} from './auth/service.js';
 import { AppError } from './errors.js';
 
 test('hashes and verifies passwords', () => {
@@ -49,6 +58,41 @@ test('rejects switching into a team the user does not belong to', async () => {
   });
   await assert.rejects(
     () => switchTeam(one.token, two.tenantId),
+    (error) => error instanceof AppError
+  );
+});
+
+test('owner invites a member and the member accepts', async () => {
+  const stamp = Date.now();
+  const owner = await register({
+    email: `owner-${stamp}@example.com`,
+    password: 'password123',
+    name: 'Owner',
+    teamName: 'Invite Team'
+  });
+  const outsider = await register({
+    email: `outsider-${stamp}@example.com`,
+    password: 'password123',
+    name: 'Outsider',
+    teamName: 'Outsider Team'
+  });
+
+  const created = await createInvite(
+    owner.user.id,
+    owner.tenantId,
+    `outsider-${stamp}@example.com`
+  );
+  assert.equal(created.invite.email, `outsider-${stamp}@example.com`);
+
+  const accepted = await acceptInvite(created.token, outsider.user);
+  assert.equal(accepted.team.id, owner.tenantId);
+  assert.equal(accepted.role, 'member');
+
+  const members = await listMembers(owner.tenantId);
+  assert.equal(members.length, 2);
+
+  await assert.rejects(
+    () => createInvite(outsider.user.id, owner.tenantId, `third-${stamp}@example.com`),
     (error) => error instanceof AppError
   );
 });

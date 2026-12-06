@@ -280,6 +280,8 @@ async function setupAuth() {
   if (!response.ok) return false;
   const data = await response.json();
   $('current-user').textContent = data.user.name || data.user.email;
+  const currentTeam = data.teams.find((team) => team.id === data.tenantId);
+  if (currentTeam?.role !== 'owner') $('invite').hidden = true;
   const select = $('team-select');
   select.innerHTML = data.teams
     .map(
@@ -311,6 +313,21 @@ async function setupAuth() {
       body: JSON.stringify({ tenantId: team.id })
     });
     window.location.reload();
+  });
+  $('invite').addEventListener('click', async () => {
+    const email = window.prompt('Email to invite');
+    if (!email) return;
+    const response = await fetch('/api/teams/invites', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      window.alert(payload.error || 'Could not create invite');
+      return;
+    }
+    window.prompt('Send this invite link:', payload.link);
   });
   $('logout').addEventListener('click', async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
