@@ -1,6 +1,8 @@
 import { config } from '../config.js';
 import type { BriefSettings } from './types.js';
 import { briefExists, generateBrief, getSettings } from '../repositories/briefs.js';
+import { pushBriefToTelegram } from './push.js';
+import { enrichBriefWithAI } from './ai.js';
 
 /** Current local date/time in a specific IANA timezone. */
 export function localDateTime(now: Date, timeZone: string): { date: string; time: string } {
@@ -46,7 +48,15 @@ export function startBriefScheduler(): (() => void) | undefined {
       const due = dueSlot(new Date(), settings);
       if (!due) return;
       if (await briefExists(config.defaultTenantId, due.date, due.slot)) return;
-      await generateBrief(config.defaultTenantId, due.slot, due.date);
+      const rawBrief = await generateBrief(config.defaultTenantId, due.slot, due.date);
+      const brief = await enrichBriefWithAI(rawBrief);
+      if (config.briefPushEnabled) {
+        try {
+          await pushBriefToTelegram(brief);
+        } catch (error) {
+          console.error('[brief] push failed:', error instanceof Error ? error.message : error);
+        }
+      }
       console.error(`[brief] generated ${due.slot} brief for ${due.date}`);
     } catch (error) {
       console.error('[brief] scheduler failed:', error instanceof Error ? error.message : error);

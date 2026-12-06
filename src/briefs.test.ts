@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { assertSafeHttpUrl, isPrivateAddress, stripHtml } from './briefs/rss.js';
 import { AppError } from './errors.js';
 import { dueSlot, localDateTime } from './briefs/scheduler.js';
+import { formatBriefMessage } from './briefs/push.js';
 
 test('blocks localhost and private feed URLs', () => {
   assert.throws(() => assertSafeHttpUrl('http://localhost/feed'), AppError);
@@ -37,4 +38,34 @@ test('computes local date and due slot in a timezone', () => {
     channels: []
   });
   assert.deepEqual(due, { slot: 'am', date: '2030-01-01' });
+});
+
+test('formats a Telegram brief with source links and escaping', () => {
+  const message = formatBriefMessage({
+    id: 1,
+    tenantId: 't1',
+    slot: 'manual',
+    briefDate: '2030-01-01',
+    content: {
+      version: 1,
+      briefDate: '2030-01-01',
+      generatedAt: '2030-01-01T00:00:00.000Z',
+      items: [
+        {
+          title: 'A & B',
+          url: 'https://example.com/a?x=1&y=2',
+          source: 'Example',
+          summary: 'Short summary',
+          publishedAt: '2030-01-01T00:00:00.000Z'
+        }
+      ],
+      sourceErrors: []
+    },
+    generatedAt: '2030-01-01T00:00:00.000Z',
+    pushedAt: null,
+    pushError: null
+  });
+  assert.match(message, /2030-01-01/);
+  assert.match(message, /A &amp; B/);
+  assert.match(message, /https:\/\/example.com\/a\?x=1&amp;y=2/);
 });

@@ -25,6 +25,8 @@ import {
   saveSettings
 } from './repositories/briefs.js';
 import { startBriefScheduler } from './briefs/scheduler.js';
+import { pushBriefToTelegram } from './briefs/push.js';
+import { enrichBriefWithAI } from './briefs/ai.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
@@ -167,8 +169,18 @@ app.post(
 
 app.post(
   '/api/briefs/generate',
-  async () => generateBrief(tenantId)
+  async () => {
+    const brief = await generateBrief(tenantId);
+    return enrichBriefWithAI(brief);
+  }
 );
+
+app.post('/api/briefs/push-latest', async () => {
+  const brief = await latestBrief(tenantId);
+  if (!brief) throw new AppError('No brief to push', 404, 'not_found');
+  await pushBriefToTelegram(brief);
+  return { ok: true, brief: await latestBrief(tenantId) };
+});
 
 app.get('/api/briefs/latest', async () => ({ brief: await latestBrief(tenantId) }));
 

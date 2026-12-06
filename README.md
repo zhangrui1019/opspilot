@@ -133,6 +133,15 @@ schedule, and generate a brief. Set `BRIEF_SCHEDULER_ENABLED=true` to let the
 server generate at the configured times. The scheduler is idempotent per
 `(date, slot)`.
 
+Optional AI summaries use the same `AI_WORKER_URL`; Telegram delivery needs:
+
+```env
+BRIEF_PUSH_ENABLED=true
+TELEGRAM_CHAT_ID=...
+```
+
+Use the “Push to Telegram” button for a manual send.
+
 ## API
 
 | Method | Path | Description |

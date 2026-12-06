@@ -63,6 +63,8 @@ function renderBrief(brief) {
         <h3><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a></h3>
         <div class="meta">${escapeHtml(item.source)} · ${item.publishedAt ? new Date(item.publishedAt).toLocaleString() : 'undated'}</div>
         <p>${escapeHtml(item.summary || '')}</p>
+        ${item.why ? `<p class="why"><b>Why it matters:</b> ${escapeHtml(item.why)}</p>` : ''}
+        ${item.action ? `<p class="action"><b>Suggested action:</b> ${escapeHtml(item.action)}</p>` : ''}
       </article>`
     )
     .join('');
@@ -135,6 +137,26 @@ $('generate').addEventListener('click', async () => {
   } finally {
     $('generate').disabled = false;
     $('generate').textContent = 'Generate now';
+  }
+});
+
+$('push').addEventListener('click', async () => {
+  $('push').disabled = true;
+  $('brief-error').hidden = true;
+  try {
+    const res = await fetch('/api/briefs/push-latest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || 'Could not push brief');
+    renderBrief(body.brief);
+  } catch (error) {
+    $('brief-error').textContent = error.message;
+    $('brief-error').hidden = false;
+  } finally {
+    $('push').disabled = false;
   }
 });
 

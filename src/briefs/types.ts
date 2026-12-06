@@ -40,6 +40,8 @@ export interface BriefContent {
     source: string;
     summary: string;
     publishedAt: string | null;
+    why?: string;
+    action?: string;
   }>;
   sourceErrors: Array<{ source: string; error: string }>;
 }

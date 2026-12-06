@@ -28,6 +28,8 @@
       .item h3 a:hover { color: var(--blue); }
       .item .meta { color: var(--muted); font-size: 10.5px; margin-bottom: 5px; }
       .item p { color: var(--muted); font-size: 11.5px; line-height: 1.6; margin: 0; }
+      .item p.why, .item p.action { margin-top: 5px; color: #475569; }
+      .item p.why b, .item p.action b { color: var(--ink); }
       .settings-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
       .settings-row label { font-size: 11px; color: var(--muted); }
       .settings-row input, .settings-row select { width: 100%; margin-top: 4px; }
@@ -96,7 +98,10 @@
               <h2>Latest brief</h2>
               <p class="muted" id="brief-date">No brief yet.</p>
             </div>
-            <button class="btn primary" id="generate">Generate now</button>
+            <div style="display: flex; gap: 8px">
+              <button class="btn ghost" id="push">Push to Telegram</button>
+              <button class="btn primary" id="generate">Generate now</button>
+            </div>
           </div>
           <div id="brief-items"><p class="brief-empty">Add a source, then generate a brief.</p></div>
           <p class="form-error" id="brief-error" hidden></p>

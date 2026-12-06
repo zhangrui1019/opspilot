@@ -1,6 +1,6 @@
 # External Brief: RSS / web sources → brief → push
 
-> Status: MVP implemented (RSS + brief page + schedule); push pending
+> Status: MVP implemented (RSS + brief page + schedule + AI summary + Telegram push)
 > 目标：监控用户配置的外部网站/RSS，按频率生成简报，并推送到消息渠道。
 
 ## 1. 范围

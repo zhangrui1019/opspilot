@@ -177,6 +177,12 @@ The worker returns `title / assignee / dueAt / confidence`; the dashboard
 shows editable fields and only calls `POST /api/tasks` after the user confirms.
 No task is written by the AI call.
 
+### Brief summaries
+
+`POST /brief-summary` on the worker takes up to 10 feed items and returns
+`why` + `action` for each. The web process calls it after `generateBrief`;
+failure is non-fatal and keeps the raw RSS brief.
+
 ## Office roadmap
 
 The assistant stays small and composable. New office capabilities should arrive

@@ -10,6 +10,7 @@ export interface AppConfig {
   defaultTenantId: string;
   seedDemo: boolean;
   telegramBotToken?: string;
+  telegramChatId?: string;
   aiEnabled: boolean;
   piBin: string;
   piCliJs?: string;
@@ -21,6 +22,7 @@ export interface AppConfig {
   aiWorkerConcurrency: number;
   aiWorkerQueueMax: number;
   briefSchedulerEnabled: boolean;
+  briefPushEnabled: boolean;
 }
 
 function parsePort(value: string | undefined): number {
@@ -44,6 +46,7 @@ export const config: AppConfig = {
     process.env.DEFAULT_TENANT_ID || '00000000-0000-0000-0000-000000000001',
   seedDemo: parseBoolean(process.env.SEED_DEMO, true),
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || undefined,
+  telegramChatId: process.env.TELEGRAM_CHAT_ID || undefined,
   aiEnabled: parseBoolean(process.env.AI_ENABLED, false),
   piBin: process.env.PI_BIN || (process.platform === 'win32' ? 'pi.cmd' : 'pi'),
   piCliJs: process.env.PI_CLI_JS || undefined,
@@ -54,5 +57,6 @@ export const config: AppConfig = {
   aiWorkerToken: process.env.AI_WORKER_TOKEN || undefined,
   aiWorkerConcurrency: Math.max(1, Number(process.env.AI_WORKER_CONCURRENCY || 1)),
   aiWorkerQueueMax: Math.max(0, Number(process.env.AI_WORKER_QUEUE_MAX || 10)),
-  briefSchedulerEnabled: parseBoolean(process.env.BRIEF_SCHEDULER_ENABLED, false)
+  briefSchedulerEnabled: parseBoolean(process.env.BRIEF_SCHEDULER_ENABLED, false),
+  briefPushEnabled: parseBoolean(process.env.BRIEF_PUSH_ENABLED, false)
 };

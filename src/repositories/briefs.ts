@@ -169,6 +169,36 @@ export async function briefExists(
   });
 }
 
+export async function setBriefPushResult(
+  tenantId: string,
+  id: number,
+  result: { pushed: boolean; error?: string }
+): Promise<void> {
+  await withTenant(tenantId, async (client) => {
+    await client.query(
+      `UPDATE briefs
+       SET pushed_at = $3, push_error = $4
+       WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, id, result.pushed ? new Date() : null, result.error?.slice(0, 500) || null]
+    );
+  });
+}
+
+export async function updateBriefContent(
+  tenantId: string,
+  id: number,
+  content: BriefContent
+): Promise<Brief> {
+  return withTenant(tenantId, async (client) => {
+    const { rows } = await client.query(
+      `UPDATE briefs SET content_json = $3::jsonb, generated_at = generated_at
+       WHERE tenant_id = $1 AND id = $2 RETURNING *`,
+      [tenantId, id, JSON.stringify(content)]
+    );
+    return mapBrief(rows[0]);
+  });
+}
+
 /**
  * Fetch every active source, dedupe items, and persist one brief.
  * A failing source does not fail the whole brief.
