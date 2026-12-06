@@ -133,6 +133,9 @@ Do not expose it directly to the public internet.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the request flow, tenant
 invariant (shared PostgreSQL + `tenant_id` + RLS), and how to add a feature.
 
+See [docs/PROJECT-PLAN.md](docs/PROJECT-PLAN.md) for the full project plan:
+documentation, development, testing, usage/development docs, deployment, and release.
+
 ## Roadmap
 
 - [x] Web dashboard + task list
