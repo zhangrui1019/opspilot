@@ -36,6 +36,8 @@ The task core is the wedge. The assistant will grow into a small **office
 assistant**, not another bloated suite:
 
 - meeting notes → action items
+- read-only email → daily brief
+- RSS / web sources → brief highlights
 - calendar / email / Slack / WeCom connectors
 - files and knowledge search
 - customer follow-up and quote drafts

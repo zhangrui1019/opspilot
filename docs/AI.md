@@ -109,3 +109,13 @@ as **skills or connectors**, not as a rewrite of the task core:
 
 Guardrail: OpsPilot is an **assistant over existing tools**, not a replacement
 for Notion/Feishu/Jobber. Every external write is confirmed by a human.
+
+## Email and web brief
+
+See [OFFICE-BRIEF.md](OFFICE-BRIEF.md). The first version is deliberately
+read-only:
+
+- IMAP read-only, no auto-reply
+- no full mailbox storage
+- RSS before arbitrary web crawling
+- email and web content are treated as untrusted data (prompt-injection aware)
