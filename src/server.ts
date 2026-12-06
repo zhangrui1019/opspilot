@@ -14,6 +14,7 @@ import {
   summary
 } from './db.js';
 import { generateWeeklyReview } from './ai/weeklyReview.js';
+import { generateTaskDraft } from './ai/taskDraft.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
@@ -116,6 +117,43 @@ app.post('/api/ai/weekly-review', async () => {
   }
   return generateWeeklyReview(tenantId);
 });
+
+app.post(
+  '/api/ai/task-capture',
+  {
+    schema: {
+      body: {
+        type: 'object',
+        required: ['text'],
+        additionalProperties: false,
+        properties: { text: { type: 'string', minLength: 1, maxLength: 2000 } }
+      }
+    }
+  },
+  async (request) => {
+    const text = (request.body as { text: string }).text;
+    if (config.aiWorkerUrl) {
+      const response = await fetch(`${config.aiWorkerUrl.replace(/\/$/, '')}/task-capture`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(config.aiWorkerToken ? { Authorization: `Bearer ${config.aiWorkerToken}` } : {})
+        },
+        body: JSON.stringify({ text })
+      });
+      const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!response.ok) {
+        throw new AppError(
+          String(payload.error || 'AI worker request failed'),
+          response.status,
+          'ai_worker_failed'
+        );
+      }
+      return payload;
+    }
+    return generateTaskDraft(text);
+  }
+);
 
 app.post(
   '/api/tasks/:id/complete',

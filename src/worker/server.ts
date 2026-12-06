@@ -3,6 +3,7 @@ import path from 'node:path';
 import { config } from '../config.js';
 import { AppError } from '../errors.js';
 import { runPi } from '../ai/pi.js';
+import { generateTaskDraft } from '../ai/taskDraft.js';
 
 /**
  * AI Worker: a separate process from the web server.
@@ -67,6 +68,29 @@ app.post('/weekly-review', async (request, reply) => {
       durationMs: result.durationMs,
       generatedAt: new Date().toISOString()
     };
+  } catch (error) {
+    if (error instanceof AppError) {
+      return reply.code(error.statusCode).send({ error: error.message, code: error.code });
+    }
+    request.log.error(error);
+    return reply.code(500).send({ error: 'AI worker failed' });
+  }
+});
+
+/**
+ * Natural-language task capture. Returns a draft only; the web app must call
+ * the normal task API after the user confirms.
+ */
+app.post('/task-capture', async (request, reply) => {
+  if (config.aiWorkerToken) {
+    const auth = request.headers.authorization;
+    if (auth !== `Bearer ${config.aiWorkerToken}`) {
+      return reply.code(401).send({ error: 'Unauthorized', code: 'unauthorized' });
+    }
+  }
+  const body = (request.body || {}) as { text?: string };
+  try {
+    return await generateTaskDraft(String(body.text || ''));
   } catch (error) {
     if (error instanceof AppError) {
       return reply.code(error.statusCode).send({ error: error.message, code: error.code });

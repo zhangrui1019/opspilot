@@ -29,6 +29,7 @@ OpsPilot is built around three ideas:
 - Get a weekly summary with `/weekly`
 - Web dashboard for the owner: overview, tasks, weekly report
 - AI assistant (early preview): Pi as the agent runtime, Ollama for local inference
+- Quick capture: one sentence → editable task draft → human confirmation
 
 ## Where it is going
 

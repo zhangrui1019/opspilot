@@ -91,7 +91,7 @@ Pi `models.json` for Ollama:
 1. Local Pi RPC smoke test (done)
 2. One-shot Pi provider + `POST /api/ai/weekly-review` (done, v0)
 3. Extract provider into AI Worker + MCP tools
-4. `task.capture` in the dashboard
+4. `task.capture` in the dashboard (done, v0)
 5. Telegram `/ask` with confirmation buttons
 6. Optional cloud model providers
 
@@ -144,6 +144,20 @@ MCP tools:
 
 Local verification: the worker called the MCP tools and produced a 440-char
 Chinese weekly review from the demo data.
+
+### Task capture
+
+`POST /api/ai/task-capture` turns one message into a draft:
+
+```json
+{
+  "text": "tomorrow 3pm remind Alex to clean the office"
+}
+```
+
+The worker returns `title / assignee / dueAt / confidence`; the dashboard
+shows editable fields and only calls `POST /api/tasks` after the user confirms.
+No task is written by the AI call.
 
 ## Office roadmap
 

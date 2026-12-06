@@ -50,6 +50,42 @@
           </div>
         </header>
 
+        <section class="capture" id="capture-card" hidden>
+          <div class="capture-head">
+            <div>
+              <b>Quick capture</b>
+              <span class="muted">AI drafts it — you confirm before saving.</span>
+            </div>
+            <span class="chip">local AI</span>
+          </div>
+          <form class="capture-form" id="capture-form">
+            <input id="capture-text" placeholder="e.g. tomorrow 3pm remind Sam to install the AC" maxlength="2000" />
+            <button class="btn primary" type="submit" id="capture-draft">Draft</button>
+          </form>
+          <div class="capture-result" id="capture-result" hidden>
+            <label>
+              <span>Title</span>
+              <input id="capture-title" maxlength="160" />
+            </label>
+            <div class="form-row">
+              <label>
+                <span>Assignee</span>
+                <input id="capture-assignee" maxlength="40" />
+              </label>
+              <label>
+                <span>Due</span>
+                <input id="capture-due" type="datetime-local" />
+              </label>
+            </div>
+            <div class="capture-actions">
+              <span class="muted" id="capture-confidence"></span>
+              <button class="btn ghost" type="button" id="capture-discard">Discard</button>
+              <button class="btn primary" type="button" id="capture-save">Create task</button>
+            </div>
+          </div>
+          <p class="form-error" id="capture-error" hidden></p>
+        </section>
+
         <section class="stats" aria-label="Overview">
           <article class="stat">
             <span class="stat-label">Open</span>

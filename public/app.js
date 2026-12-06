@@ -28,6 +28,14 @@ function fmtDue(value) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ` ${time}`;
 }
 
+function isoToLocalInput(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function isOverdue(task) {
   return task.status !== 'done' && new Date(task.dueAt).getTime() < Date.now();
 }
@@ -263,10 +271,94 @@ async function setupAI() {
   });
 }
 
+// Natural-language capture: AI returns a draft, never writes to the DB.
+async function setupCapture() {
+  try {
+    const res = await fetch('/api/ai/status');
+    const status = await res.json();
+    if (!status.enabled) return;
+    $('capture-card').hidden = false;
+  } catch {
+    return;
+  }
+
+  const form = $('capture-form');
+  const input = $('capture-text');
+  const result = $('capture-result');
+  const error = $('capture-error');
+  let draftDue = null;
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    $('capture-draft').disabled = true;
+    $('capture-draft').textContent = 'Drafting…';
+    error.hidden = true;
+    try {
+      const res = await fetch('/api/ai/task-capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'AI capture failed');
+      $('capture-title').value = body.draft.title || '';
+      $('capture-assignee').value = body.draft.assignee || '';
+      draftDue = body.draft.dueAt;
+      $('capture-due').value = isoToLocalInput(draftDue);
+      $('capture-confidence').textContent = `confidence ${Math.round((body.draft.confidence || 0) * 100)}%`;
+      result.hidden = false;
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    } finally {
+      $('capture-draft').disabled = false;
+      $('capture-draft').textContent = 'Draft';
+    }
+  });
+
+  $('capture-discard').addEventListener('click', () => {
+    result.hidden = true;
+    input.value = '';
+  });
+
+  $('capture-save').addEventListener('click', async () => {
+    const title = $('capture-title').value.trim();
+    if (!title) {
+      error.textContent = 'Title is required';
+      error.hidden = false;
+      return;
+    }
+    const dueInput = $('capture-due').value;
+    try {
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          assignee: $('capture-assignee').value.trim() || undefined,
+          dueAt: dueInput ? new Date(dueInput).toISOString() : undefined
+        })
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Could not create task');
+      result.hidden = true;
+      input.value = '';
+      await load();
+      toast('Task created from AI draft.');
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    }
+  });
+}
+
 setupDate();
 setupDialog();
 setupFilters();
 setupCopy();
 setupAI();
+setupCapture();
 load();
 setInterval(load, 30000);

@@ -75,6 +75,22 @@ button, input { font: inherit; }
 .btn.ghost { background: #fff; }
 .btn.full { width: 100%; margin-top: 12px; }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 26px; }
+.capture {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  border: 1px solid #dbeafe;
+  background: linear-gradient(135deg, #f8fbff, #ffffff);
+  box-shadow: var(--shadow);
+}
+.capture-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.capture-head b { font-size: 13.5px; }
+.capture-head .muted { display: block; margin-top: 3px; font-size: 11.5px; }
+.capture-form { display: flex; gap: 8px; }
+.capture-form input { flex: 1; }
+.capture-result { margin-top: 14px; padding-top: 14px; border-top: 1px solid #eaf2ff; }
+.capture-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.capture-actions .muted { margin-right: auto; font-size: 11px; }
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 17px; box-shadow: var(--shadow); }
 .stat-label { color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .stat b { display: block; margin: 8px 0 4px; font-size: 30px; letter-spacing: -0.03em; }

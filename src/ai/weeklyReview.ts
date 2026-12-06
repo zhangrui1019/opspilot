@@ -2,6 +2,7 @@ import { config } from '../config.js';
 import type { Task } from '../domain/task.js';
 import { listTasks, summary } from '../db.js';
 import { runPi } from './pi.js';
+import { sanitizeModelOutput } from './text.js';
 
 /**
  * Prompt builder kept dependency-free so it can be unit tested without a model.
@@ -57,15 +58,4 @@ export async function generateWeeklyReview(tenantId: string): Promise<{
     model: config.piModel,
     durationMs: result.durationMs
   };
-}
-
-/**
- * Local models sometimes emit channel/reasoning markers even in print mode.
- * Strip them so the dashboard only shows the user-facing answer.
- */
-export function sanitizeModelOutput(text: string): string {
-  return text
-    .replace(/<\/?think>/gi, '')
-    .replace(/<\|[^>]*\|>/g, '')
-    .trim();
 }
