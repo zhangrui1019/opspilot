@@ -1,6 +1,7 @@
 import { ValidationError } from '../errors.js';
 import { withTenant } from '../db/pool.js';
 import { assertSafeHttpUrl, fetchFeed } from '../briefs/rss.js';
+import { fetchWebPage } from '../briefs/web.js';
 import type {
   Brief,
   BriefContent,
@@ -21,10 +22,12 @@ function mapSource(row: Record<string, unknown>): BriefSource {
   return {
     id: Number(row.id),
     tenantId: String(row.tenant_id),
+    type: row.type === 'url' ? 'url' : 'rss',
     name: String(row.name),
     url: String(row.url),
     active: Boolean(row.active),
     keywords: String(row.keywords || ''),
+    lastHash: row.last_hash ? String(row.last_hash) : null,
     lastFetchAt: row.last_fetch_at ? new Date(String(row.last_fetch_at)).toISOString() : null,
     lastError: row.last_error ? String(row.last_error) : null,
     createdAt: new Date(String(row.created_at)).toISOString()
@@ -62,16 +65,22 @@ export async function listSources(tenantId: string): Promise<BriefSource[]> {
 
 export async function createSource(
   tenantId: string,
-  input: { name: string; url: string; keywords?: string }
+  input: { name: string; url: string; keywords?: string; type?: 'rss' | 'url' }
 ): Promise<BriefSource> {
   const name = input.name?.trim();
   if (!name) throw new ValidationError('name is required');
   const url = assertSafeHttpUrl(input.url?.trim()).toString();
   return withTenant(tenantId, async (client) => {
     const { rows } = await client.query(
-      `INSERT INTO brief_sources (tenant_id, name, url, keywords)
-       VALUES ($1, $2, $3, $4) RETURNING *`,
-      [tenantId, name.slice(0, 80), url, (input.keywords || '').slice(0, 300)]
+      `INSERT INTO brief_sources (tenant_id, name, url, keywords, type)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [
+        tenantId,
+        name.slice(0, 80),
+        url,
+        (input.keywords || '').slice(0, 300),
+        input.type === 'url' ? 'url' : 'rss'
+      ]
     );
     return mapSource(rows[0]);
   });
@@ -224,7 +233,24 @@ export async function generateBrief(
 
   for (const source of sources) {
     try {
-      const items = await fetchFeed(source);
+      let items;
+      let pageHash: string | null = null;
+      if (source.type === 'url') {
+        const page = await fetchWebPage(source);
+        if (page.pageHash && page.pageHash === source.lastHash) {
+          await withTenant(tenantId, (client) =>
+            client.query(
+              'UPDATE brief_sources SET last_fetch_at = now(), last_error = NULL WHERE tenant_id = $1 AND id = $2',
+              [tenantId, source.id]
+            )
+          );
+          continue;
+        }
+        items = page.items;
+        pageHash = page.pageHash;
+      } else {
+        items = await fetchFeed(source);
+      }
       for (const item of items) {
         collected.push({
           title: item.title,
@@ -237,8 +263,11 @@ export async function generateBrief(
       }
       await withTenant(tenantId, (client) =>
         client.query(
-          'UPDATE brief_sources SET last_fetch_at = now(), last_error = NULL WHERE tenant_id = $1 AND id = $2',
-          [tenantId, source.id]
+          `UPDATE brief_sources
+           SET last_fetch_at = now(), last_error = NULL,
+               last_hash = COALESCE($3, last_hash)
+           WHERE tenant_id = $1 AND id = $2`,
+          [tenantId, source.id, pageHash]
         )
       );
     } catch (error) {

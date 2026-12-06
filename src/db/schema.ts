@@ -50,15 +50,19 @@ const schema = `
   CREATE TABLE IF NOT EXISTS brief_sources (
     id bigserial PRIMARY KEY,
     tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    type text NOT NULL DEFAULT 'rss',
     name text NOT NULL,
     url text NOT NULL,
     active boolean NOT NULL DEFAULT true,
     keywords text NOT NULL DEFAULT '',
+    last_hash text,
     last_fetch_at timestamptz,
     last_error text,
     created_at timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS idx_brief_sources_tenant ON brief_sources (tenant_id, active);
+  ALTER TABLE brief_sources ADD COLUMN IF NOT EXISTS type text NOT NULL DEFAULT 'rss';
+  ALTER TABLE brief_sources ADD COLUMN IF NOT EXISTS last_hash text;
 
   CREATE TABLE IF NOT EXISTS brief_settings (
     tenant_id uuid PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,

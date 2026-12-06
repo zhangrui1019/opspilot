@@ -105,7 +105,11 @@ $('source-form').addEventListener('submit', async (event) => {
     const res = await fetch('/api/briefs/sources', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: $('source-name').value, url: $('source-url').value })
+      body: JSON.stringify({
+        name: $('source-name').value,
+        url: $('source-url').value,
+        type: $('source-type').value
+      })
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Could not add source');
     $('source-name').value = '';

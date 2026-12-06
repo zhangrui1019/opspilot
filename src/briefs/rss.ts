@@ -99,8 +99,9 @@ export function stripHtml(input: string): string {
  * Fetch and normalize an RSS/Atom feed. Redirects are disabled to keep the
  * SSRF check meaningful; a redirected feed should be added by its final URL.
  */
-export async function fetchFeed(source: { id: number; url: string; keywords?: string }): Promise<FeedItem[]> {
-  const url = assertSafeHttpUrl(source.url);
+/** Fetch a public URL with SSRF checks and one retry. Shared by RSS and pages. */
+export async function fetchText(rawUrl: string, label = 'Feed'): Promise<string> {
+  const url = assertSafeHttpUrl(rawUrl);
   await assertPublicHost(url);
   let response: Response | null = null;
   let lastError: unknown;
@@ -126,16 +127,21 @@ export async function fetchFeed(source: { id: number; url: string; keywords?: st
   }
   if (!response) {
     const cause = lastError instanceof Error ? lastError.message : 'network error';
-    throw new AppError(`Feed fetch failed: ${cause}`, 400, 'feed_fetch_failed');
+    throw new AppError(`${label} fetch failed: ${cause}`, 400, 'feed_fetch_failed');
   }
   if (response.status >= 300 && response.status < 400) {
-    throw new AppError('Feed redirects; add the final URL instead', 400, 'feed_redirected');
+    throw new AppError(`${label} redirects; add the final URL instead`, 400, 'feed_redirected');
   }
-  if (!response.ok) throw new AppError(`Feed returned HTTP ${response.status}`, 400, 'feed_fetch_failed');
+  if (!response.ok) throw new AppError(`${label} returned HTTP ${response.status}`, 400, 'feed_fetch_failed');
   const length = Number(response.headers.get('content-length') || 0);
-  if (length > MAX_BYTES) throw new AppError('Feed is too large', 400, 'feed_too_large');
+  if (length > MAX_BYTES) throw new AppError(`${label} is too large`, 400, 'feed_too_large');
   const xml = await response.text();
-  if (xml.length > MAX_BYTES) throw new AppError('Feed is too large', 400, 'feed_too_large');
+  if (xml.length > MAX_BYTES) throw new AppError(`${label} is too large`, 400, 'feed_too_large');
+  return xml;
+}
+
+export async function fetchFeed(source: { id: number; url: string; keywords?: string }): Promise<FeedItem[]> {
+  const xml = await fetchText(source.url);
 
   let feed: Awaited<ReturnType<typeof parser.parseString>>;
   try {

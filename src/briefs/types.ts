@@ -1,10 +1,12 @@
 export interface BriefSource {
   id: number;
   tenantId: string;
+  type: 'rss' | 'url';
   name: string;
   url: string;
   active: boolean;
   keywords: string;
+  lastHash: string | null;
   lastFetchAt: string | null;
   lastError: string | null;
   createdAt: string;

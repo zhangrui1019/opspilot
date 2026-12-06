@@ -28,7 +28,7 @@ OpsPilot is built around three ideas:
 - Complete tasks with `/done 12`
 - Get a weekly summary with `/weekly`
 - Web dashboard for the owner: overview, tasks, weekly report
-- Briefs: RSS sources, daily/twice-daily schedule, manual generate
+- Briefs: RSS + web-page sources, daily/twice-daily schedule, manual generate
 - AI assistant (early preview): Pi as the agent runtime, Ollama for local inference
 - Quick capture: one sentence → editable task draft → human confirmation
 
@@ -128,10 +128,13 @@ AI_ENABLED=true AI_WORKER_URL=http://ai-worker:3900 \
 
 ### Briefs
 
-Open `/briefs.html` to add RSS/Atom sources, set a daily or twice-daily
+Open `/briefs.html` to add RSS/Atom or web-page sources, set a daily or twice-daily
 schedule, and generate a brief. Set `BRIEF_SCHEDULER_ENABLED=true` to let the
 server generate at the configured times. The scheduler is idempotent per
 `(date, slot)`.
+
+Web-page sources try RSS autodiscovery first; without a feed they create one
+item when the page content changes.
 
 Optional AI summaries use the same `AI_WORKER_URL`; Telegram delivery needs:
 

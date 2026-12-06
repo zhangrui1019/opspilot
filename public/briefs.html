@@ -82,6 +82,10 @@
             <p class="muted">Add RSS/Atom feeds. No full-web crawling.</p>
             <div id="sources"><p class="brief-empty">Loading…</p></div>
             <form id="source-form" style="margin-top: 12px">
+              <select id="source-type">
+                <option value="rss">RSS / Atom</option>
+                <option value="url">Web page</option>
+              </select>
               <input id="source-name" placeholder="Source name" maxlength="80" />
               <input id="source-url" placeholder="https://example.com/feed.xml" maxlength="2000" style="margin-top: 8px" />
               <div class="brief-actions">

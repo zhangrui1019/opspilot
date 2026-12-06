@@ -197,13 +197,19 @@ app.post(
         properties: {
           name: { type: 'string', minLength: 1, maxLength: 80 },
           url: { type: 'string', minLength: 1, maxLength: 2000 },
-          keywords: { type: 'string', maxLength: 300 }
+          keywords: { type: 'string', maxLength: 300 },
+          type: { type: 'string', enum: ['rss', 'url'] }
         }
       }
     }
   },
   async (request, reply) => {
-    const body = request.body as { name: string; url: string; keywords?: string };
+    const body = request.body as {
+      name: string;
+      url: string;
+      keywords?: string;
+      type?: 'rss' | 'url';
+    };
     const source = await createSource(tenantId, body);
     return reply.code(201).send({ source });
   }

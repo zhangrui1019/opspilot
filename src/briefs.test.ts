@@ -4,6 +4,7 @@ import { assertSafeHttpUrl, isPrivateAddress, stripHtml } from './briefs/rss.js'
 import { AppError } from './errors.js';
 import { dueSlot, localDateTime } from './briefs/scheduler.js';
 import { formatBriefMessage } from './briefs/push.js';
+import { discoverFeedUrl, extractPageItem } from './briefs/web.js';
 
 test('blocks localhost and private feed URLs', () => {
   assert.throws(() => assertSafeHttpUrl('http://localhost/feed'), AppError);
@@ -68,4 +69,20 @@ test('formats a Telegram brief with source links and escaping', () => {
   assert.match(message, /2030-01-01/);
   assert.match(message, /A &amp; B/);
   assert.match(message, /https:\/\/example.com\/a\?x=1&amp;y=2/);
+});
+
+test('discovers an RSS autodiscovery link', () => {
+  const html = `<html><head><link rel="alternate" type="application/rss+xml" href="/feed.xml"></head></html>`;
+  assert.equal(discoverFeedUrl(html, 'https://example.com/blog'), 'https://example.com/feed.xml');
+});
+
+test('extracts a page change item with metadata', () => {
+  const result = extractPageItem(
+    `<html><head><title>Release notes</title><meta name="description" content="v2 is out"></head><body>Details here</body></html>`,
+    'https://example.com/releases',
+    1
+  );
+  assert.equal(result?.item.title, 'Release notes');
+  assert.equal(result?.item.summary, 'v2 is out');
+  assert.ok(result?.pageHash);
 });
