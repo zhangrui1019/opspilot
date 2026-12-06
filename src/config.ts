@@ -16,6 +16,8 @@ export interface AppConfig {
   piModel: string;
   aiTimeoutMs: number;
   aiLanguage: string;
+  aiWorkerUrl?: string;
+  aiWorkerToken?: string;
 }
 
 function parsePort(value: string | undefined): number {
@@ -44,5 +46,7 @@ export const config: AppConfig = {
   piCliJs: process.env.PI_CLI_JS || undefined,
   piModel: process.env.PI_MODEL || 'ollama/qwen3.5:latest',
   aiTimeoutMs: Number(process.env.AI_TIMEOUT_MS || 90_000),
-  aiLanguage: process.env.AI_LANGUAGE || 'en'
+  aiLanguage: process.env.AI_LANGUAGE || 'en',
+  aiWorkerUrl: process.env.AI_WORKER_URL || undefined,
+  aiWorkerToken: process.env.AI_WORKER_TOKEN || undefined
 };

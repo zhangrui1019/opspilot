@@ -107,6 +107,44 @@ PI_CLI_JS=.../node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js
 The endpoint is deliberately disabled by default and has no auth yet; do not
 enable it on a public instance until auth and quotas land.
 
+## AI Worker + MCP (v0.2)
+
+The AI provider is now also available as a separate worker:
+
+```bash
+# terminal 1
+AI_ENABLED=true \
+PI_MODEL=ollama/qwen3.5:latest \
+AI_WORKER_PORT=3900 \
+npm run worker
+
+# terminal 2 (web process)
+AI_ENABLED=true \
+AI_WORKER_URL=http://127.0.0.1:3900 \
+npm run dev
+```
+
+The worker:
+
+- listens on `127.0.0.1:3900` by default
+- optionally requires `AI_WORKER_TOKEN`
+- creates a temporary Pi workspace with `.pi/mcp.json`
+- starts `dist/mcp/server.js` as a stdio MCP server per job
+- passes only the tenant id via environment, never via a tool argument
+- disables Pi's built-in tools (`--no-builtin-tools`)
+
+MCP tools:
+
+| Tool | Access |
+|---|---|
+| `tasks_list` | read-only |
+| `reports_weekly` | read-only |
+| `tasks_create_draft` | draft only, no DB write |
+| `tenant_info` | read-only |
+
+Local verification: the worker called the MCP tools and produced a 440-char
+Chinese weekly review from the demo data.
+
 ## Office roadmap
 
 The assistant stays small and composable. New office capabilities should arrive

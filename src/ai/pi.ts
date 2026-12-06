@@ -22,22 +22,37 @@ const MAX_OUTPUT_BYTES = 100_000;
  *
  * The caller is responsible for only passing sanitized, tenant-scoped input.
  */
-export async function runPi(prompt: string): Promise<PiRunResult> {
+export async function runPi(
+  prompt: string,
+  options: { mcpConfig?: Record<string, unknown>; restrictTools?: boolean } = {}
+): Promise<PiRunResult> {
   if (!config.aiEnabled) {
     throw new AppError('AI is disabled. Set AI_ENABLED=true to enable.', 503, 'ai_disabled');
   }
 
   const started = Date.now();
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'opspilot-ai-'));
+  if (options.mcpConfig) {
+    const piDir = path.join(workspace, '.pi');
+    fs.mkdirSync(piDir, { recursive: true });
+    fs.writeFileSync(path.join(piDir, 'mcp.json'), JSON.stringify(options.mcpConfig, null, 2));
+  }
 
   return new Promise<PiRunResult>((resolve, reject) => {
     // On Windows, spawning a .cmd shim without a shell fails with EINVAL.
     // `PI_CLI_JS` points at Pi's JS entry so we can call node directly and
     // avoid shell quoting/injection entirely.
     const command = config.piCliJs ? process.execPath : config.piBin;
-    const args = config.piCliJs
-      ? [config.piCliJs, '-p', '--model', config.piModel, prompt]
-      : ['-p', '--model', config.piModel, prompt];
+    const baseArgs = [
+      ...(options.restrictTools
+        ? ['--approve', '--no-builtin-tools', '--no-skills', '--no-context-files', '--no-session']
+        : []),
+      '-p',
+      '--model',
+      config.piModel,
+      prompt
+    ];
+    const args = config.piCliJs ? [config.piCliJs, ...baseArgs] : baseArgs;
     const child = spawn(command, args, {
       cwd: workspace,
       env: { ...process.env, NO_COLOR: '1' },

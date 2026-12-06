@@ -161,7 +161,7 @@
 |---|---|---|
 | W1 | M0 基线 | 计划/文档/CI/PG16 测试环境 |
 | W2–W3 | M1 多租户闭环 | 登录、团队、邀请、文件、RLS 测试 |
-| W3–W4 | M2 AI 底座 | AI Worker、Pi RPC、Ollama、weekly.review |
+| W3–W4 | M2 AI 底座 | AI Worker、Pi + MCP、Ollama、weekly.review |
 | W5–W6 | M3 外部简报 | RSS、调度、简报页、Telegram 推送 |
 | W7 | M4 质量/文档 | 测试、部署、运维文档 |
 | W8 | M5 发布候选 | Docker smoke、备份恢复、安全清单 |

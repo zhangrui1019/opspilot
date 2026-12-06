@@ -94,7 +94,28 @@ app.post(
   }
 );
 
-app.post('/api/ai/weekly-review', async () => generateWeeklyReview(tenantId));
+app.post('/api/ai/weekly-review', async () => {
+  if (config.aiWorkerUrl) {
+    const response = await fetch(`${config.aiWorkerUrl.replace(/\/$/, '')}/weekly-review`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(config.aiWorkerToken ? { Authorization: `Bearer ${config.aiWorkerToken}` } : {})
+      },
+      body: JSON.stringify({ tenantId })
+    });
+    const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!response.ok) {
+      throw new AppError(
+        String(payload.error || 'AI worker request failed'),
+        response.status,
+        'ai_worker_failed'
+      );
+    }
+    return payload;
+  }
+  return generateWeeklyReview(tenantId);
+});
 
 app.post(
   '/api/tasks/:id/complete',

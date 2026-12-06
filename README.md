@@ -110,6 +110,13 @@ The dashboard has an AI weekly-review card behind `AI_ENABLED=true`.
 On Windows, set `PI_CLI_JS` to Pi's `dist/bundle/cli.js` path; see
 [docs/AI.md](docs/AI.md).
 
+Run the optional AI Worker separately:
+
+```bash
+AI_ENABLED=true AI_WORKER_PORT=3900 npm run worker
+AI_ENABLED=true AI_WORKER_URL=http://127.0.0.1:3900 npm run dev
+```
+
 ## API
 
 | Method | Path | Description |
