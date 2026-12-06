@@ -1,17 +1,36 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: opspilot
+      POSTGRES_PASSWORD: opspilot
+      POSTGRES_DB: opspilot
+    ports:
+      - "55432:5432"
+    volumes:
+      - opspilot-pg:/var/lib/postgresql/data
+      - ./deploy/postgres-init.sql:/docker-entrypoint-initdb.d/01-app-role.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opspilot -d opspilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   opspilot:
     build: .
     container_name: opspilot
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "3000:3000"
     environment:
       PORT: 3000
-      DATA_DIR: /data
       SEED_DEMO: "true"
+      DATABASE_URL: postgres://opspilot_app:opspilot_app@postgres:5432/opspilot
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-    volumes:
-      - opspilot-data:/data
 
 volumes:
-  opspilot-data:
+  opspilot-pg:

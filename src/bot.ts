@@ -1,5 +1,6 @@
 import { Bot } from 'grammy';
-import { completeTask, createTask, listTasks, summary } from './db.js';
+import { completeTask, createTask, DEFAULT_TENANT_ID, listTasks, summary } from './db.js';
+import type { Task } from './db.js';
 
 function fmtDate(value: string): string {
   const d = new Date(value);
@@ -11,7 +12,7 @@ function fmtDate(value: string): string {
   });
 }
 
-function taskLine(t: ReturnType<typeof listTasks>[number]): string {
+function taskLine(t: Task): string {
   const mark = t.status === 'done' ? '✅' : new Date(t.dueAt).getTime() < Date.now() ? '🔴' : '•';
   return `${mark} #${t.id} ${t.title} — ${t.assignee} · ${fmtDate(t.dueAt)}`;
 }
@@ -65,7 +66,12 @@ export async function startBot(token: string) {
     const title = parts[0] || text;
     const assignee = parts[1] || ctx.from?.first_name || 'Unassigned';
     const dueAt = parseDue(parts[2]);
-    const task = createTask({ title, assignee, dueAt, source: 'telegram' });
+    const task = await createTask(DEFAULT_TENANT_ID, {
+      title,
+      assignee,
+      dueAt,
+      source: 'telegram'
+    });
     return ctx.reply(`✅ Task #${task.id} created\n${taskLine(task)}`);
   });
 
@@ -73,7 +79,9 @@ export async function startBot(token: string) {
     const now = new Date();
     const end = new Date(now);
     end.setHours(23, 59, 59, 999);
-    const rows = listTasks(true).filter((t) => new Date(t.dueAt).getTime() <= end.getTime());
+    const rows = (await listTasks(DEFAULT_TENANT_ID, true)).filter(
+      (t) => new Date(t.dueAt).getTime() <= end.getTime()
+    );
     if (!rows.length) return ctx.reply('🎉 Nothing due today. Good time to get ahead.');
     return ctx.reply(['📋 Today', '', ...rows.slice(0, 20).map(taskLine)].join('\n'));
   });
@@ -81,13 +89,13 @@ export async function startBot(token: string) {
   bot.command('done', async (ctx) => {
     const id = Number(ctx.match?.trim());
     if (!Number.isFinite(id)) return ctx.reply('Usage: /done 12');
-    const task = completeTask(id);
+    const task = await completeTask(DEFAULT_TENANT_ID, id);
     if (!task) return ctx.reply(`Task #${id} not found.`);
     return ctx.reply(`✅ Done: ${task.title}`);
   });
 
   bot.command('weekly', async (ctx) => {
-    const s = summary();
+    const s = await summary(DEFAULT_TENANT_ID);
     const people = s.byAssignee
       .map((p) => `• ${p.assignee}: ${p.done}/${p.total}`)
       .join('\n');

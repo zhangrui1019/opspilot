@@ -8,12 +8,38 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: opspilot
+          POSTGRES_PASSWORD: opspilot
+          POSTGRES_DB: opspilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U opspilot -d opspilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://opspilot_app:opspilot_app@localhost:5432/opspilot
+      SEED_DEMO: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Create non-superuser app role for RLS
+        env:
+          PGPASSWORD: opspilot
+        run: |
+          psql -h localhost -U opspilot -d opspilot -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE opspilot_app LOGIN PASSWORD 'opspilot_app';
+          GRANT CONNECT ON DATABASE opspilot TO opspilot_app;
+          GRANT USAGE, CREATE ON SCHEMA public TO opspilot_app;
+          SQL
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build

@@ -30,7 +30,7 @@ OpsPilot is built around three ideas:
 
 ## Quick start
 
-Requires **Node.js 22.5+** (the app uses Node's built-in `node:sqlite`; no native build step).
+Requires **Node.js 20+** and **PostgreSQL 14+**.
 
 ```bash
 git clone https://github.com/zhangrui1019/opspilot.git
@@ -46,6 +46,7 @@ Open [http://localhost:3000](http://localhost:3000). Demo data is enabled with `
 ```bash
 npm install
 cp .env.example .env
+docker compose up -d postgres
 npm run dev
 ```
 

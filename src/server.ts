@@ -3,7 +3,14 @@ import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { completeTask, createTask, listTasks, summary } from './db.js';
+import {
+  completeTask,
+  createTask,
+  DEFAULT_TENANT_ID,
+  initialize,
+  listTasks,
+  summary
+} from './db.js';
 import { startBot } from './bot.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -12,31 +19,41 @@ const port = Number(process.env.PORT || 3000);
 
 const app = Fastify({ logger: true });
 
+await initialize();
+
 await app.register(fastifyStatic, {
   root: path.join(root, 'public'),
   prefix: '/'
 });
 
 app.get('/api/health', async () => ({ ok: true, name: 'opspilot', version: '0.1.0' }));
-app.get('/api/summary', async () => summary());
+app.get('/api/summary', async () => summary(DEFAULT_TENANT_ID));
 app.get('/api/tasks', async (req) => {
   const openOnly = (req.query as { open?: string })?.open === 'true';
-  return { tasks: listTasks(openOnly), summary: summary() };
+  return {
+    tasks: await listTasks(DEFAULT_TENANT_ID, openOnly),
+    summary: await summary(DEFAULT_TENANT_ID)
+  };
 });
 app.post('/api/tasks', async (req, reply) => {
   const body = req.body as { title?: string; assignee?: string; dueAt?: string };
   if (!body?.title?.trim()) {
     return reply.code(400).send({ error: 'title is required' });
   }
-  const task = createTask({ title: body.title, assignee: body.assignee, dueAt: body.dueAt, source: 'web' });
-  return { task, summary: summary() };
+  const task = await createTask(DEFAULT_TENANT_ID, {
+    title: body.title,
+    assignee: body.assignee,
+    dueAt: body.dueAt,
+    source: 'web'
+  });
+  return { task, summary: await summary(DEFAULT_TENANT_ID) };
 });
 app.post('/api/tasks/:id/complete', async (req, reply) => {
   const id = Number((req.params as { id: string }).id);
   if (!Number.isFinite(id)) return reply.code(400).send({ error: 'invalid id' });
-  const task = completeTask(id);
+  const task = await completeTask(DEFAULT_TENANT_ID, id);
   if (!task) return reply.code(404).send({ error: 'task not found' });
-  return { task, summary: summary() };
+  return { task, summary: await summary(DEFAULT_TENANT_ID) };
 });
 
 await app.listen({ port, host: '0.0.0.0' });
