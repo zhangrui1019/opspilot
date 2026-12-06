@@ -368,6 +368,78 @@ export async function acceptInvite(
   };
 }
 
+export async function removeMember(
+  actorId: string,
+  tenantId: string,
+  targetUserId: string
+): Promise<void> {
+  if ((await membershipRole(actorId, tenantId)) !== 'owner') {
+    throw new AppError('Only the team owner can remove members', 403, 'forbidden');
+  }
+  if (actorId === targetUserId) {
+    throw new AppError('You cannot remove yourself', 400, 'cannot_remove_self');
+  }
+  const target = await membershipRole(targetUserId, tenantId);
+  if (!target) throw new AppError('Member not found', 404, 'not_found');
+  if (target === 'owner') {
+    throw new AppError('Transfer ownership before removing an owner', 400, 'cannot_remove_owner');
+  }
+  await pool.query('DELETE FROM team_members WHERE user_id = $1 AND tenant_id = $2', [
+    targetUserId,
+    tenantId
+  ]);
+}
+
+export async function transferOwnership(
+  actorId: string,
+  tenantId: string,
+  targetUserId: string
+): Promise<void> {
+  if ((await membershipRole(actorId, tenantId)) !== 'owner') {
+    throw new AppError('Only the team owner can transfer ownership', 403, 'forbidden');
+  }
+  if (actorId === targetUserId) {
+    throw new AppError('You are already the owner', 400, 'already_owner');
+  }
+  if ((await membershipRole(targetUserId, tenantId)) !== 'member') {
+    throw new AppError('Target must be a member of this team', 404, 'not_found');
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `UPDATE team_members SET role = 'member' WHERE tenant_id = $1 AND user_id = $2`,
+      [tenantId, actorId]
+    );
+    await client.query(
+      `UPDATE team_members SET role = 'owner' WHERE tenant_id = $1 AND user_id = $2`,
+      [tenantId, targetUserId]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function revokeInvite(
+  actorId: string,
+  tenantId: string,
+  inviteId: string
+): Promise<boolean> {
+  if ((await membershipRole(actorId, tenantId)) !== 'owner') {
+    throw new AppError('Only the team owner can revoke invites', 403, 'forbidden');
+  }
+  const result = await pool.query(
+    'DELETE FROM team_invites WHERE id = $1 AND tenant_id = $2 AND accepted_at IS NULL',
+    [inviteId, tenantId]
+  );
+  return (result.rowCount || 0) > 0;
+}
+
 /** Local/demo only: attach a known user to the seeded tenant. */
 export async function ensureDemoUser(): Promise<void> {
   if (!config.seedDemo) return;

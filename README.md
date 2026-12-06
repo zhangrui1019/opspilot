@@ -72,7 +72,9 @@ demo@opspilot.local / demo1234
 
 Set `SEED_DEMO=false` in production. Team owners can create a one-time invite
 link from the sidebar; email delivery is not implemented yet, so copy the link.
-Password reset is not implemented.
+Owners can also open `/team.html` to view members, remove members, revoke
+pending invites, and transfer ownership. Password reset and email delivery are
+not implemented.
 
 ### Local development
 

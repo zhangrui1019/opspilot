@@ -9,8 +9,11 @@ import {
   listInvites,
   listMembers,
   register,
+  removeMember,
   resolveSession,
-  switchTeam
+  switchTeam,
+  transferOwnership,
+  revokeInvite
 } from './service.js';
 
 const COOKIE = 'opspilot_session';
@@ -160,6 +163,68 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
   app.get('/api/teams/invites', async (request) => ({
     invites: await listInvites(request.auth!.user.id, request.auth!.tenantId)
   }));
+
+  app.delete(
+    '/api/teams/members/:userId',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          required: ['userId'],
+          properties: { userId: { type: 'string', minLength: 1, maxLength: 64 } }
+        }
+      }
+    },
+    async (request, reply) => {
+      await removeMember(
+        request.auth!.user.id,
+        request.auth!.tenantId,
+        (request.params as { userId: string }).userId
+      );
+      return { ok: true };
+    }
+  );
+
+  app.post(
+    '/api/teams/transfer-owner',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['userId'],
+          additionalProperties: false,
+          properties: { userId: { type: 'string', minLength: 1, maxLength: 64 } }
+        }
+      }
+    },
+    async (request) => {
+      const body = request.body as { userId: string };
+      await transferOwnership(request.auth!.user.id, request.auth!.tenantId, body.userId);
+      return { ok: true };
+    }
+  );
+
+  app.delete(
+    '/api/teams/invites/:id',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string', minLength: 1, maxLength: 64 } }
+        }
+      }
+    },
+    async (request, reply) => {
+      const ok = await revokeInvite(
+        request.auth!.user.id,
+        request.auth!.tenantId,
+        (request.params as { id: string }).id
+      );
+      if (!ok) return reply.code(404).send({ error: 'Invite not found', code: 'not_found' });
+      return { ok: true };
+    }
+  );
 
   app.post(
     '/api/teams/invites',

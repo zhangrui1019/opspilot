@@ -8,9 +8,11 @@ import {
   createTeam,
   listMembers,
   login,
+  removeMember,
   register,
   resolveSession,
-  switchTeam
+  switchTeam,
+  transferOwnership
 } from './auth/service.js';
 import { AppError } from './errors.js';
 
@@ -95,4 +97,35 @@ test('owner invites a member and the member accepts', async () => {
     () => createInvite(outsider.user.id, owner.tenantId, `third-${stamp}@example.com`),
     (error) => error instanceof AppError
   );
+});
+
+test('owner can remove a member and transfer ownership', async () => {
+  const stamp = Date.now();
+  const owner = await register({
+    email: `owner-rm-${stamp}@example.com`,
+    password: 'password123',
+    name: 'Owner',
+    teamName: 'Removal Team'
+  });
+  const member = await register({
+    email: `member-rm-${stamp}@example.com`,
+    password: 'password123',
+    name: 'Member',
+    teamName: 'Member Team'
+  });
+  const invite = await createInvite(owner.user.id, owner.tenantId, member.user.email);
+  await acceptInvite(invite.token, member.user);
+
+  await assert.rejects(
+    () => removeMember(owner.user.id, owner.tenantId, owner.user.id),
+    (error) => error instanceof AppError
+  );
+
+  await transferOwnership(owner.user.id, owner.tenantId, member.user.id);
+  const members = await listMembers(owner.tenantId);
+  assert.equal(members.find((item) => item.userId === member.user.id)?.role, 'owner');
+  assert.equal(members.find((item) => item.userId === owner.user.id)?.role, 'member');
+
+  await removeMember(member.user.id, owner.tenantId, owner.user.id);
+  assert.equal((await listMembers(owner.tenantId)).length, 1);
 });
