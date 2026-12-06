@@ -66,6 +66,10 @@ npm run dev
 /done 12
 ```
 
+The due field accepts `tomorrow 3pm`, `next Friday 10am`, `in 2 hours`, and `2026-12-10 15:00`.
+The clock times in these examples use the server's local time. `next Friday` means the next
+occurrence of Friday, one week later if today is Friday. Invalid dates use the default due time.
+
 The bot uses long polling, so no public webhook is required.
 
 ## API
