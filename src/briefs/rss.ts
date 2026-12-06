@@ -102,11 +102,32 @@ export function stripHtml(input: string): string {
 export async function fetchFeed(source: { id: number; url: string; keywords?: string }): Promise<FeedItem[]> {
   const url = assertSafeHttpUrl(source.url);
   await assertPublicHost(url);
-  const response = await fetch(url, {
-    redirect: 'manual',
-    signal: AbortSignal.timeout(10_000),
-    headers: { 'User-Agent': 'OpsPilot/0.1 (+https://github.com/zhangrui1019/opspilot)' }
-  });
+  let response: Response | null = null;
+  let lastError: unknown;
+  // Feed hosts are occasionally slow; retry one transient failure before
+  // giving up. A successful source still produces a brief if another fails.
+  for (let attempt = 0; attempt < 2 && !response; attempt++) {
+    try {
+      const candidate = await fetch(url, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15_000),
+        headers: { 'User-Agent': 'OpsPilot/0.1 (+https://github.com/zhangrui1019/opspilot)' }
+      });
+      if (candidate.status >= 500 && attempt === 0) {
+        lastError = new Error(`HTTP ${candidate.status}`);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        continue;
+      }
+      response = candidate;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  if (!response) {
+    const cause = lastError instanceof Error ? lastError.message : 'network error';
+    throw new AppError(`Feed fetch failed: ${cause}`, 400, 'feed_fetch_failed');
+  }
   if (response.status >= 300 && response.status < 400) {
     throw new AppError('Feed redirects; add the final URL instead', 400, 'feed_redirected');
   }
