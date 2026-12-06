@@ -132,6 +132,7 @@ The worker:
 - starts `dist/mcp/server.js` as a stdio MCP server per job
 - passes only the tenant id via environment, never via a tool argument
 - disables Pi's built-in tools (`--no-builtin-tools`)
+- bounds concurrency and queue depth (`AI_WORKER_CONCURRENCY`, `AI_WORKER_QUEUE_MAX`)
 
 MCP tools:
 
@@ -144,6 +145,23 @@ MCP tools:
 
 Local verification: the worker called the MCP tools and produced a 440-char
 Chinese weekly review from the demo data.
+
+### Docker profile
+
+The worker has its own image (`Dockerfile.worker`) so the web image stays
+small. It expects Ollama on the host:
+
+```bash
+ollama serve
+ollama pull qwen3.5
+
+AI_ENABLED=true \
+AI_WORKER_URL=http://ai-worker:3900 \
+docker compose --profile ai up -d --build
+```
+
+The worker reaches Ollama via `host.docker.internal:11434`; the Compose file
+maps `host-gateway` for Linux.
 
 ### Task capture
 

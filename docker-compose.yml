@@ -31,6 +31,30 @@ services:
       SEED_DEMO: "true"
       DATABASE_URL: postgres://opspilot_app:opspilot_app@postgres:5432/opspilot
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_WORKER_URL: ${AI_WORKER_URL:-}
+      AI_WORKER_TOKEN: ${AI_WORKER_TOKEN:-}
+
+  # Optional: docker compose --profile ai up -d
+  ai-worker:
+    profiles: ["ai"]
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://opspilot_app:opspilot_app@postgres:5432/opspilot
+      AI_ENABLED: "true"
+      AI_LANGUAGE: ${AI_LANGUAGE:-zh}
+      AI_WORKER_TOKEN: ${AI_WORKER_TOKEN:-}
+      AI_WORKER_CONCURRENCY: ${AI_WORKER_CONCURRENCY:-1}
+      AI_WORKER_QUEUE_MAX: ${AI_WORKER_QUEUE_MAX:-10}
+      PI_MODEL: ${PI_MODEL:-ollama/qwen3.5:latest}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
 
 volumes:
   opspilot-pg:

@@ -4,34 +4,34 @@ import { config } from '../config.js';
 import { AppError } from '../errors.js';
 import { runPi } from '../ai/pi.js';
 import { generateTaskDraft } from '../ai/taskDraft.js';
+import { JobQueue } from './queue.js';
 
 /**
- * AI Worker: a separate process from the web server.
+ * AI Worker: separate from the web process.
  *
- * The web process never spawns Pi. It sends a tenant-scoped job here. Pi gets
- * only the OpsPilot MCP server; built-in shell/file tools are disabled.
+ * - web sends tenant-scoped jobs here
+ * - Pi runs as a subprocess with only the OpsPilot MCP tools
+ * - a bounded queue protects CPU/RAM when several users ask at once
  */
 const port = Number(process.env.AI_WORKER_PORT || 3900);
 const mcpServer = path.resolve(process.cwd(), 'dist/mcp/server.js');
+const queue = new JobQueue(config.aiWorkerConcurrency, config.aiWorkerQueueMax);
 const app = Fastify({ logger: true });
 
-app.get('/health', async () => ({ ok: true, service: 'opspilot-ai-worker' }));
+function authorized(request: { headers: Record<string, string | string[] | undefined> }): boolean {
+  if (!config.aiWorkerToken) return true;
+  return request.headers.authorization === `Bearer ${config.aiWorkerToken}`;
+}
 
-app.post('/weekly-review', async (request, reply) => {
-  if (config.aiWorkerToken) {
-    const auth = request.headers.authorization;
-    if (auth !== `Bearer ${config.aiWorkerToken}`) {
-      return reply.code(401).send({ error: 'Unauthorized', code: 'unauthorized' });
-    }
-  }
+function tenantFrom(body: unknown): string {
+  const candidate = (body as { tenantId?: unknown } | null)?.tenantId;
+  return typeof candidate === 'string' && /^[0-9a-f-]{36}$/i.test(candidate)
+    ? candidate
+    : config.defaultTenantId;
+}
 
-  const body = (request.body || {}) as { tenantId?: string };
-  const tenantId =
-    typeof body.tenantId === 'string' && /^[0-9a-f-]{36}$/i.test(body.tenantId)
-      ? body.tenantId
-      : config.defaultTenantId;
-
-  const mcpConfig = {
+function mcpConfig(tenantId: string): Record<string, unknown> {
+  return {
     mcpServers: {
       opspilot: {
         command: process.execPath,
@@ -43,6 +43,19 @@ app.post('/weekly-review', async (request, reply) => {
       }
     }
   };
+}
+
+app.get('/health', async () => ({
+  ok: true,
+  service: 'opspilot-ai-worker',
+  queue: queue.stats
+}));
+
+app.post('/weekly-review', async (request, reply) => {
+  if (!authorized(request)) {
+    return reply.code(401).send({ error: 'Unauthorized', code: 'unauthorized' });
+  }
+  const tenantId = tenantFrom(request.body);
 
   const prompt = [
     'You are OpsPilot, a concise AI operations assistant for a small team.',
@@ -58,16 +71,15 @@ app.post('/weekly-review', async (request, reply) => {
   ].join('\n');
 
   try {
-    const result = await runPi(prompt, {
-      mcpConfig,
-      restrictTools: true
+    return await queue.run(async () => {
+      const result = await runPi(prompt, { mcpConfig: mcpConfig(tenantId), restrictTools: true });
+      return {
+        text: result.text,
+        model: config.piModel,
+        durationMs: result.durationMs,
+        generatedAt: new Date().toISOString()
+      };
     });
-    return {
-      text: result.text,
-      model: config.piModel,
-      durationMs: result.durationMs,
-      generatedAt: new Date().toISOString()
-    };
   } catch (error) {
     if (error instanceof AppError) {
       return reply.code(error.statusCode).send({ error: error.message, code: error.code });
@@ -82,15 +94,12 @@ app.post('/weekly-review', async (request, reply) => {
  * the normal task API after the user confirms.
  */
 app.post('/task-capture', async (request, reply) => {
-  if (config.aiWorkerToken) {
-    const auth = request.headers.authorization;
-    if (auth !== `Bearer ${config.aiWorkerToken}`) {
-      return reply.code(401).send({ error: 'Unauthorized', code: 'unauthorized' });
-    }
+  if (!authorized(request)) {
+    return reply.code(401).send({ error: 'Unauthorized', code: 'unauthorized' });
   }
   const body = (request.body || {}) as { text?: string };
   try {
-    return await generateTaskDraft(String(body.text || ''));
+    return await queue.run(() => generateTaskDraft(String(body.text || '')));
   } catch (error) {
     if (error instanceof AppError) {
       return reply.code(error.statusCode).send({ error: error.message, code: error.code });

@@ -118,6 +118,13 @@ AI_ENABLED=true AI_WORKER_PORT=3900 npm run worker
 AI_ENABLED=true AI_WORKER_URL=http://127.0.0.1:3900 npm run dev
 ```
 
+Or use the Docker worker profile (Ollama on the host):
+
+```bash
+AI_ENABLED=true AI_WORKER_URL=http://ai-worker:3900 \
+  docker compose --profile ai up -d --build
+```
+
 ## API
 
 | Method | Path | Description |

@@ -18,6 +18,8 @@ export interface AppConfig {
   aiLanguage: string;
   aiWorkerUrl?: string;
   aiWorkerToken?: string;
+  aiWorkerConcurrency: number;
+  aiWorkerQueueMax: number;
 }
 
 function parsePort(value: string | undefined): number {
@@ -48,5 +50,7 @@ export const config: AppConfig = {
   aiTimeoutMs: Number(process.env.AI_TIMEOUT_MS || 90_000),
   aiLanguage: process.env.AI_LANGUAGE || 'en',
   aiWorkerUrl: process.env.AI_WORKER_URL || undefined,
-  aiWorkerToken: process.env.AI_WORKER_TOKEN || undefined
+  aiWorkerToken: process.env.AI_WORKER_TOKEN || undefined,
+  aiWorkerConcurrency: Math.max(1, Number(process.env.AI_WORKER_CONCURRENCY || 1)),
+  aiWorkerQueueMax: Math.max(0, Number(process.env.AI_WORKER_QUEUE_MAX || 10))
 };
