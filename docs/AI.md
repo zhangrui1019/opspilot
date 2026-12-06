@@ -1,0 +1,95 @@
+# AI assistant: Pi + Ollama
+
+OpsPilot is an **open-source, local-first AI task assistant**.
+The task core is stable; the AI layer is being added on top of [Pi](https://pi.dev/).
+
+## Why Pi
+
+Pi is a minimal, open-source agent harness:
+
+- RPC and TypeScript SDK modes for embedding in a worker
+- extensions, skills, prompt templates
+- model-agnostic: OpenAI-compatible providers, including Ollama
+- no built-in sandbox — security must be provided by the host
+
+We use Pi as a **separate agent runtime**, not as a dependency inside the
+OpsPilot web process.
+
+## Architecture
+
+```text
+Web dashboard / Telegram
+        │
+        ▼
+OpsPilot API (task core)
+        │  internal HTTP + tenant token
+        ▼
+AI Worker (Node)
+  ├─ task queue
+  ├─ tenant context
+  └─ Pi RPC client
+        │
+        ▼
+Pi runtime (one process per job)
+  ├─ skills: daily-plan / weekly-review / followup
+  ├─ MCP tools: tasks.list, reports.weekly, tasks.create_draft
+  └─ model: Ollama (local) or OpenAI-compatible
+```
+
+Rules:
+
+- Pi never gets database credentials.
+- Pi never gets a shell, the filesystem, or arbitrary network tools in production.
+- Pi only sees MCP tools exposed by the worker, scoped to one tenant.
+- Any write is a draft; the owner confirms before it is saved/sent.
+- Failed/timeout AI calls fall back to deterministic commands.
+
+## Local model
+
+Tested locally:
+
+- Pi 1.8.0
+- Ollama 0.40.17
+- `qwen3.5:latest`
+
+`pi -p --model ollama/qwen3.5:latest "Reply with exactly: OK"` returned `OK`.
+
+Pi `models.json` for Ollama:
+
+```json
+{
+  "providers": {
+    "ollama": {
+      "baseUrl": "http://localhost:11434/v1",
+      "api": "openai-completions",
+      "apiKey": "ollama",
+      "models": [{ "id": "qwen3.5:latest" }]
+    }
+  }
+}
+```
+
+## Planned AI actions
+
+| Action | Input | Output |
+|---|---|---|
+| `task.capture` | “tomorrow 3pm remind Alex to install the AC” | task draft + confirmation |
+| `day.plan` | open tasks / due dates | suggested order + risks |
+| `weekly.review` | weekly summary + overdue | Chinese/English narrative |
+| `followup.draft` | customer + last service | talking points |
+| `quote.draft` | service + amount | quote copy |
+
+## What not to do
+
+- No autonomous task deletion/completion without confirmation.
+- No external messages sent by the agent.
+- No tenant access to Pi extensions.
+- Do not call Pi from a browser.
+
+## Milestones
+
+1. Local Pi RPC smoke test (done)
+2. AI Worker + MCP `tasks.list` / `reports.weekly`
+3. `task.capture` and `weekly.review` in the dashboard
+4. Telegram `/ask` with confirmation buttons
+5. Optional cloud model providers

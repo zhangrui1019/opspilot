@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Self-hosted ops employee for small teams: turn group chat into tasks, reminders, and weekly reports.",
+  "description": "Open-source AI task assistant for small teams: chat-first, local-first, self-hosted.",
   "license": "Apache-2.0",
   "engines": {
     "node": ">=20"

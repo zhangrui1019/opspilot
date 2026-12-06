@@ -1,7 +1,9 @@
 # OpsPilot
 
-**Self-hosted ops employee for small teams.**  
-Turn group chat into tasks, reminders, and a Friday weekly report — without asking your team to install another app.
+**Open-source AI task assistant for small teams.**  
+Chat-first, local-first, self-hosted. Turn a message into a task, a day plan, or a weekly review — with Ollama or any model you trust.
+
+> AI is in early preview. The task core is stable; the Pi + Ollama agent layer is being integrated now.
 
 [![CI](https://github.com/zhangrui1019/opspilot/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangrui1019/opspilot/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -16,8 +18,8 @@ Small teams don’t need another SaaS dashboard. They need fewer missed jobs, fe
 OpsPilot is built around three ideas:
 
 1. **Chat is the UI.** Create and complete tasks from Telegram. No app for workers.
-2. **Self-hosted by default.** Your data stays on your machine. One Docker command.
-3. **Small on purpose.** Tasks, reminders, weekly report. Nothing else.
+2. **Local-first AI.** Run the assistant with Ollama on your own machine; cloud models are optional.
+3. **Human in the loop.** The assistant drafts tasks, plans, and reviews; you confirm before anything is sent.
 
 ## What it does
 
@@ -26,7 +28,7 @@ OpsPilot is built around three ideas:
 - Complete tasks with `/done 12`
 - Get a weekly summary with `/weekly`
 - Web dashboard for the owner: overview, tasks, weekly report
-- Optional AI: bring any OpenAI-compatible model later (roadmap)
+- AI assistant (early preview): Pi as the agent runtime, Ollama for local inference
 
 ## Quick start
 
@@ -68,6 +70,25 @@ npm run dev
 ```
 
 The bot uses long polling, so no public webhook is required.
+
+### Local AI with Ollama (early preview)
+
+The agent layer is being built on [Pi](https://pi.dev/) with an Ollama provider:
+
+```bash
+ollama pull qwen3.5
+```
+
+Planned `.env`:
+
+```env
+OLLAMA_BASE_URL=http://localhost:11434/v1
+OLLAMA_MODEL=qwen3.5:latest
+PI_MODEL=ollama/qwen3.5:latest
+```
+
+Local smoke test already passed with Pi 1.8.0 + `qwen3.5:latest`.
+The integration is not in the task UI yet; see [docs/AI.md](docs/AI.md).
 
 ## API
 
