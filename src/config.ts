@@ -10,6 +10,12 @@ export interface AppConfig {
   defaultTenantId: string;
   seedDemo: boolean;
   telegramBotToken?: string;
+  aiEnabled: boolean;
+  piBin: string;
+  piCliJs?: string;
+  piModel: string;
+  aiTimeoutMs: number;
+  aiLanguage: string;
 }
 
 function parsePort(value: string | undefined): number {
@@ -32,5 +38,11 @@ export const config: AppConfig = {
   defaultTenantId:
     process.env.DEFAULT_TENANT_ID || '00000000-0000-0000-0000-000000000001',
   seedDemo: parseBoolean(process.env.SEED_DEMO, true),
-  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || undefined
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || undefined,
+  aiEnabled: parseBoolean(process.env.AI_ENABLED, false),
+  piBin: process.env.PI_BIN || (process.platform === 'win32' ? 'pi.cmd' : 'pi'),
+  piCliJs: process.env.PI_CLI_JS || undefined,
+  piModel: process.env.PI_MODEL || 'ollama/qwen3.5:latest',
+  aiTimeoutMs: Number(process.env.AI_TIMEOUT_MS || 90_000),
+  aiLanguage: process.env.AI_LANGUAGE || 'en'
 };

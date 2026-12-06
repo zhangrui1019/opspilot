@@ -96,13 +96,19 @@ ollama pull qwen3.5
 Planned `.env`:
 
 ```env
+AI_ENABLED=true
+AI_LANGUAGE=en
+PI_BIN=pi
+PI_MODEL=ollama/qwen3.5:latest
+AI_TIMEOUT_MS=90000
 OLLAMA_BASE_URL=http://localhost:11434/v1
 OLLAMA_MODEL=qwen3.5:latest
-PI_MODEL=ollama/qwen3.5:latest
 ```
 
 Local smoke test already passed with Pi 1.8.0 + `qwen3.5:latest`.
-The integration is not in the task UI yet; see [docs/AI.md](docs/AI.md).
+The dashboard has an AI weekly-review card behind `AI_ENABLED=true`.
+On Windows, set `PI_CLI_JS` to Pi's `dist/bundle/cli.js` path; see
+[docs/AI.md](docs/AI.md).
 
 ## API
 

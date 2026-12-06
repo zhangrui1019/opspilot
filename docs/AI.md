@@ -89,10 +89,23 @@ Pi `models.json` for Ollama:
 ## Milestones
 
 1. Local Pi RPC smoke test (done)
-2. AI Worker + MCP `tasks.list` / `reports.weekly`
-3. `task.capture` and `weekly.review` in the dashboard
-4. Telegram `/ask` with confirmation buttons
-5. Optional cloud model providers
+2. One-shot Pi provider + `POST /api/ai/weekly-review` (done, v0)
+3. Extract provider into AI Worker + MCP tools
+4. `task.capture` in the dashboard
+5. Telegram `/ask` with confirmation buttons
+6. Optional cloud model providers
+
+## Running the v0 preview
+
+```env
+AI_ENABLED=true
+AI_LANGUAGE=zh
+PI_MODEL=ollama/qwen3.5:latest
+PI_CLI_JS=.../node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js
+```
+
+The endpoint is deliberately disabled by default and has no auth yet; do not
+enable it on a public instance until auth and quotas land.
 
 ## Office roadmap
 

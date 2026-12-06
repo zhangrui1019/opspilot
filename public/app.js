@@ -222,9 +222,51 @@ function setupCopy() {
   });
 }
 
+// AI is optional. Hide the card unless the server has AI_ENABLED=true, so
+// self-hosters without Pi/Ollama never see a broken button.
+async function setupAI() {
+  try {
+    const res = await fetch('/api/ai/status');
+    const status = await res.json();
+    if (!status.enabled) return;
+    $('ai-card').hidden = false;
+  } catch {
+    return;
+  }
+
+  const button = $('ai-review');
+  const output = $('ai-output');
+  const error = $('ai-error');
+
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    button.textContent = 'Generating…';
+    output.hidden = true;
+    error.hidden = true;
+    try {
+      const res = await fetch('/api/ai/weekly-review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'AI request failed');
+      output.textContent = body.text;
+      output.hidden = false;
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Generate weekly review';
+    }
+  });
+}
+
 setupDate();
 setupDialog();
 setupFilters();
 setupCopy();
+setupAI();
 load();
 setInterval(load, 30000);

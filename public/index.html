@@ -107,6 +107,17 @@
               <button class="btn ghost full" id="copy-weekly">Copy weekly summary</button>
             </section>
 
+            <section class="panel ai-card" id="ai-card" hidden>
+              <div class="chat-head">
+                <b>AI weekly review</b>
+                <span class="chip">local · preview</span>
+              </div>
+              <p class="muted">Pi + Ollama drafts the weekly narrative from your tasks.</p>
+              <button class="btn primary full" id="ai-review">Generate weekly review</button>
+              <pre class="ai-output" id="ai-output" hidden></pre>
+              <p class="form-error" id="ai-error" hidden></p>
+            </section>
+
             <section class="panel chat-card">
               <div class="chat-head">
                 <b>Telegram bot</b>

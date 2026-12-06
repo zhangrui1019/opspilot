@@ -13,6 +13,7 @@ import {
   pool,
   summary
 } from './db.js';
+import { generateWeeklyReview } from './ai/weeklyReview.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
@@ -51,6 +52,11 @@ app.get('/api/health', async () => ({ ok: true, name: 'opspilot', version: '0.1.
 
 app.get('/api/summary', async () => summary(tenantId));
 
+app.get('/api/ai/status', async () => ({
+  enabled: config.aiEnabled,
+  model: config.aiEnabled ? config.piModel : null
+}));
+
 app.get('/api/tasks', async (request) => {
   const query = request.query as { open?: string };
   const openOnly = query.open === 'true';
@@ -87,6 +93,8 @@ app.post(
     return { task, summary: await summary(tenantId) };
   }
 );
+
+app.post('/api/ai/weekly-review', async () => generateWeeklyReview(tenantId));
 
 app.post(
   '/api/tasks/:id/complete',
