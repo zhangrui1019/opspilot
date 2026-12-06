@@ -1,0 +1,151 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { AppError } from '../errors.js';
+import {
+  createTeam,
+  login,
+  logout,
+  register,
+  resolveSession,
+  switchTeam
+} from './service.js';
+
+const COOKIE = 'opspilot_session';
+const COOKIE_OPTIONS = {
+  path: '/',
+  httpOnly: true,
+  sameSite: 'lax' as const,
+  secure: process.env.NODE_ENV === 'production',
+  maxAge: 30 * 24 * 60 * 60
+};
+
+function tokenFrom(request: FastifyRequest): string | undefined {
+  return request.cookies?.[COOKIE];
+}
+
+function setSessionCookie(reply: FastifyReply, token: string): void {
+  reply.setCookie(COOKIE, token, COOKIE_OPTIONS);
+}
+
+function publicSession(session: { user: unknown; teams: unknown; tenantId: string }) {
+  return { user: session.user, teams: session.teams, tenantId: session.tenantId };
+}
+
+/** Registers auth routes and a guard for every other /api route. */
+export async function registerAuth(app: FastifyInstance): Promise<void> {
+  app.addHook('preHandler', async (request, reply) => {
+    if (!request.url.startsWith('/api/')) return;
+    if (request.url.startsWith('/api/auth/')) return;
+    if (request.url === '/api/health') return;
+
+    const session = await resolveSession(tokenFrom(request));
+    if (!session) {
+      return reply.code(401).send({ error: 'Unauthorized', code: 'unauthorized' });
+    }
+    request.auth = session;
+  });
+
+  app.post(
+    '/api/auth/register',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['email', 'password', 'name', 'teamName'],
+          additionalProperties: false,
+          properties: {
+            email: { type: 'string', maxLength: 254 },
+            password: { type: 'string', minLength: 8, maxLength: 200 },
+            name: { type: 'string', minLength: 1, maxLength: 80 },
+            teamName: { type: 'string', minLength: 1, maxLength: 80 }
+          }
+        }
+      }
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        email: string;
+        password: string;
+        name: string;
+        teamName: string;
+      };
+      const session = await register(body);
+      setSessionCookie(reply, session.token);
+      return reply.code(201).send(publicSession(session));
+    }
+  );
+
+  app.post(
+    '/api/auth/login',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['email', 'password'],
+          additionalProperties: false,
+          properties: {
+            email: { type: 'string', maxLength: 254 },
+            password: { type: 'string', maxLength: 200 }
+          }
+        }
+      }
+    },
+    async (request, reply) => {
+      const body = request.body as { email: string; password: string };
+      const session = await login(body.email, body.password);
+      setSessionCookie(reply, session.token);
+      return publicSession(session);
+    }
+  );
+
+  app.post('/api/auth/logout', async (request, reply) => {
+    await logout(tokenFrom(request));
+    reply.clearCookie(COOKIE, { path: '/' });
+    return { ok: true };
+  });
+
+  app.get('/api/auth/me', async (request, reply) => {
+    const session = await resolveSession(tokenFrom(request));
+    if (!session) return reply.code(401).send({ error: 'Unauthorized', code: 'unauthorized' });
+    return publicSession(session);
+  });
+
+  app.post(
+    '/api/auth/switch-team',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['tenantId'],
+          additionalProperties: false,
+          properties: { tenantId: { type: 'string', minLength: 1, maxLength: 64 } }
+        }
+      }
+    },
+    async (request) => {
+      const token = tokenFrom(request);
+      if (!token) throw new AppError('Unauthorized', 401, 'unauthorized');
+      const body = request.body as { tenantId: string };
+      return publicSession(await switchTeam(token, body.tenantId));
+    }
+  );
+
+  app.post(
+    '/api/teams',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['name'],
+          additionalProperties: false,
+          properties: { name: { type: 'string', minLength: 1, maxLength: 80 } }
+        }
+      }
+    },
+    async (request) => {
+      const token = tokenFrom(request);
+      if (!token) throw new AppError('Unauthorized', 401, 'unauthorized');
+      const body = request.body as { name: string };
+      return { team: await createTeam(token, body.name) };
+    }
+  );
+}

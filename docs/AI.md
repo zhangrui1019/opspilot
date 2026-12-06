@@ -183,6 +183,9 @@ No task is written by the AI call.
 `why` + `action` for each. The web process calls it after `generateBrief`;
 failure is non-fatal and keeps the raw RSS brief.
 
+Only the first 5 items are sent to the model to keep latency bounded; items
+6–10 keep their RSS summaries.
+
 ## Office roadmap
 
 The assistant stays small and composable. New office capabilities should arrive

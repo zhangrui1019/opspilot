@@ -1,5 +1,8 @@
 const $ = (id) => document.getElementById(id);
 
+const me = await fetch('/api/auth/me');
+if (!me.ok) window.location.replace('/login.html');
+
 function escapeHtml(value) {
   return String(value)
     .replaceAll('&', '&amp;')

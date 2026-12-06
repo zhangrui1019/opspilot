@@ -1,5 +1,6 @@
 import Fastify, { type FastifyError } from 'fastify';
 import fastifyStatic from '@fastify/static';
+import cookie from '@fastify/cookie';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
@@ -27,12 +28,16 @@ import {
 import { startBriefScheduler } from './briefs/scheduler.js';
 import { pushBriefToTelegram } from './briefs/push.js';
 import { enrichBriefWithAI } from './briefs/ai.js';
+import { registerAuth } from './auth/routes.js';
+import { ensureDemoUser } from './auth/service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
 const tenantId = config.defaultTenantId;
 
 const app = Fastify({ logger: true });
+await app.register(cookie);
+await registerAuth(app);
 
 /**
  * Convert validation and domain errors to stable API responses. Unknown errors
@@ -55,6 +60,11 @@ app.setErrorHandler((error: FastifyError, request, reply) => {
 });
 
 await initialize();
+await ensureDemoUser();
+
+function tenantOf(request: { auth?: { tenantId: string } }): string {
+  return request.auth?.tenantId || config.defaultTenantId;
+}
 
 await app.register(fastifyStatic, {
   root: publicDir,
@@ -63,7 +73,7 @@ await app.register(fastifyStatic, {
 
 app.get('/api/health', async () => ({ ok: true, name: 'opspilot', version: '0.1.0' }));
 
-app.get('/api/summary', async () => summary(tenantId));
+app.get('/api/summary', async (request) => summary(tenantOf(request)));
 
 app.get('/api/ai/status', async () => ({
   enabled: config.aiEnabled,
@@ -74,8 +84,8 @@ app.get('/api/tasks', async (request) => {
   const query = request.query as { open?: string };
   const openOnly = query.open === 'true';
   return {
-    tasks: await listTasks(tenantId, openOnly),
-    summary: await summary(tenantId)
+    tasks: await listTasks(tenantOf(request), openOnly),
+    summary: await summary(tenantOf(request))
   };
 });
 
@@ -97,17 +107,17 @@ app.post(
   },
   async (request) => {
     const body = request.body as { title: string; assignee?: string; dueAt?: string };
-    const task = await createTask(tenantId, {
+    const task = await createTask(tenantOf(request), {
       title: body.title,
       assignee: body.assignee,
       dueAt: body.dueAt,
       source: 'web'
     });
-    return { task, summary: await summary(tenantId) };
+    return { task, summary: await summary(tenantOf(request)) };
   }
 );
 
-app.post('/api/ai/weekly-review', async () => {
+app.post('/api/ai/weekly-review', async (request) => {
   if (config.aiWorkerUrl) {
     const response = await fetch(`${config.aiWorkerUrl.replace(/\/$/, '')}/weekly-review`, {
       method: 'POST',
@@ -115,7 +125,7 @@ app.post('/api/ai/weekly-review', async () => {
         'Content-Type': 'application/json',
         ...(config.aiWorkerToken ? { Authorization: `Bearer ${config.aiWorkerToken}` } : {})
       },
-      body: JSON.stringify({ tenantId })
+      body: JSON.stringify({ tenantId: tenantOf(request) })
     });
     const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     if (!response.ok) {
@@ -127,7 +137,7 @@ app.post('/api/ai/weekly-review', async () => {
     }
     return payload;
   }
-  return generateWeeklyReview(tenantId);
+  return generateWeeklyReview(tenantOf(request));
 });
 
 app.post(
@@ -169,22 +179,22 @@ app.post(
 
 app.post(
   '/api/briefs/generate',
-  async () => {
-    const brief = await generateBrief(tenantId);
+  async (request) => {
+    const brief = await generateBrief(tenantOf(request));
     return enrichBriefWithAI(brief);
   }
 );
 
-app.post('/api/briefs/push-latest', async () => {
-  const brief = await latestBrief(tenantId);
+app.post('/api/briefs/push-latest', async (request) => {
+  const brief = await latestBrief(tenantOf(request));
   if (!brief) throw new AppError('No brief to push', 404, 'not_found');
   await pushBriefToTelegram(brief);
-  return { ok: true, brief: await latestBrief(tenantId) };
+  return { ok: true, brief: await latestBrief(tenantOf(request)) };
 });
 
-app.get('/api/briefs/latest', async () => ({ brief: await latestBrief(tenantId) }));
+app.get('/api/briefs/latest', async (request) => ({ brief: await latestBrief(tenantOf(request)) }));
 
-app.get('/api/briefs/sources', async () => ({ sources: await listSources(tenantId) }));
+app.get('/api/briefs/sources', async (request) => ({ sources: await listSources(tenantOf(request)) }));
 
 app.post(
   '/api/briefs/sources',
@@ -210,7 +220,7 @@ app.post(
       keywords?: string;
       type?: 'rss' | 'url';
     };
-    const source = await createSource(tenantId, body);
+    const source = await createSource(tenantOf(request), body);
     return reply.code(201).send({ source });
   }
 );
@@ -227,13 +237,16 @@ app.delete(
     }
   },
   async (request, reply) => {
-    const ok = await deleteSource(tenantId, Number((request.params as { id: string }).id));
+    const ok = await deleteSource(
+      tenantOf(request),
+      Number((request.params as { id: string }).id)
+    );
     if (!ok) return reply.code(404).send({ error: 'Source not found', code: 'not_found' });
     return { ok: true };
   }
 );
 
-app.get('/api/briefs/settings', async () => ({ settings: await getSettings(tenantId) }));
+app.get('/api/briefs/settings', async (request) => ({ settings: await getSettings(tenantOf(request)) }));
 
 app.put(
   '/api/briefs/settings',
@@ -254,7 +267,7 @@ app.put(
     }
   },
   async (request) => ({
-    settings: await saveSettings(tenantId, request.body as Record<string, never>)
+    settings: await saveSettings(tenantOf(request), request.body as Record<string, never>)
   })
 );
 
@@ -275,9 +288,9 @@ app.post(
       return reply.code(400).send({ error: 'Task id must be numeric', code: 'validation_error' });
     }
     const id = Number(rawId);
-    const task = await completeTask(tenantId, id);
+    const task = await completeTask(tenantOf(request), id);
     if (!task) return reply.code(404).send({ error: 'Task not found', code: 'not_found' });
-    return { task, summary: await summary(tenantId) };
+    return { task, summary: await summary(tenantOf(request)) };
   }
 );
 

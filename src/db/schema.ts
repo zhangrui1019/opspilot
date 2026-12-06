@@ -19,6 +19,34 @@ const schema = `
     created_at timestamptz NOT NULL DEFAULT now()
   );
 
+  CREATE TABLE IF NOT EXISTS users (
+    id uuid PRIMARY KEY,
+    email text NOT NULL UNIQUE,
+    name text NOT NULL,
+    password_hash text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+
+  CREATE TABLE IF NOT EXISTS team_members (
+    id bigserial PRIMARY KEY,
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role text NOT NULL DEFAULT 'owner',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_team_members_user ON team_members (user_id);
+
+  CREATE TABLE IF NOT EXISTS auth_sessions (
+    id uuid PRIMARY KEY,
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash text NOT NULL UNIQUE,
+    current_tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS idx_auth_sessions_expiry ON auth_sessions (expires_at);
+
   CREATE TABLE IF NOT EXISTS tasks (
     id bigserial PRIMARY KEY,
     tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,

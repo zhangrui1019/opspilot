@@ -25,7 +25,9 @@ export async function enrichBriefWithAI(brief: Brief): Promise<Brief> {
         ...(config.aiWorkerToken ? { Authorization: `Bearer ${config.aiWorkerToken}` } : {})
       },
       body: JSON.stringify({
-        items: brief.content.items.map((item) => ({
+        // Keep latency bounded: only the first five items are summarized.
+        // The remaining items keep their RSS summaries.
+        items: brief.content.items.slice(0, 5).map((item) => ({
           title: item.title,
           summary: item.summary,
           source: item.source

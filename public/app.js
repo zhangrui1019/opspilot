@@ -271,6 +271,54 @@ async function setupAI() {
   });
 }
 
+async function setupAuth() {
+  const response = await fetch('/api/auth/me');
+  if (response.status === 401) {
+    window.location.replace('/login.html');
+    return false;
+  }
+  if (!response.ok) return false;
+  const data = await response.json();
+  $('current-user').textContent = data.user.name || data.user.email;
+  const select = $('team-select');
+  select.innerHTML = data.teams
+    .map(
+      (team) =>
+        `<option value="${team.id}"${team.id === data.tenantId ? ' selected' : ''}>${team.name}</option>`
+    )
+    .join('');
+  select.addEventListener('change', async () => {
+    await fetch('/api/auth/switch-team', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tenantId: select.value })
+    });
+    window.location.reload();
+  });
+  $('new-team').addEventListener('click', async () => {
+    const name = window.prompt('New team name');
+    if (!name) return;
+    const created = await fetch('/api/teams', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+    if (!created.ok) return;
+    const { team } = await created.json();
+    await fetch('/api/auth/switch-team', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tenantId: team.id })
+    });
+    window.location.reload();
+  });
+  $('logout').addEventListener('click', async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    window.location.replace('/login.html');
+  });
+  return true;
+}
+
 // Natural-language capture: AI returns a draft, never writes to the DB.
 async function setupCapture() {
   try {
@@ -360,5 +408,7 @@ setupFilters();
 setupCopy();
 setupAI();
 setupCapture();
-load();
+setupAuth().then((ok) => {
+  if (ok) load();
+});
 setInterval(load, 30000);

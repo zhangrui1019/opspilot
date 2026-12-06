@@ -59,6 +59,20 @@ docker compose up -d
 
 Open [http://localhost:3000](http://localhost:3000). Demo data is enabled with `SEED_DEMO=true`.
 
+### Sign in
+
+Auth is cookie-based (HttpOnly, SameSite=Lax). Registering creates a team and
+makes you its owner; the sidebar can create/switch teams.
+
+With `SEED_DEMO=true`, a local demo owner is available:
+
+```text
+demo@opspilot.local / demo1234
+```
+
+Set `SEED_DEMO=false` in production. Team invitations and password reset are
+not implemented yet.
+
 ### Local development
 
 ```bash
