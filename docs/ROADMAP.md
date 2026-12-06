@@ -34,8 +34,8 @@
 ## v0.5 — office assistant
 
 - [ ] Meeting notes → action items
-- [ ] Read-only IMAP email → daily brief
-- [ ] RSS / web sources → brief highlights
+- [ ] RSS / web sources → scheduled brief
+- [ ] Telegram brief push
 - [ ] Calendar / email / file search
 - [ ] Customer follow-up and quote drafts
 - [ ] Skills / MCP connector catalog

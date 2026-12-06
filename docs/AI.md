@@ -113,9 +113,9 @@ for Notion/Feishu/Jobber. Every external write is confirmed by a human.
 ## Email and web brief
 
 See [OFFICE-BRIEF.md](OFFICE-BRIEF.md). The first version is deliberately
-read-only:
+source-monitoring only:
 
-- IMAP read-only, no auto-reply
-- no full mailbox storage
-- RSS before arbitrary web crawling
-- email and web content are treated as untrusted data (prompt-injection aware)
+- RSS / web sources configured by the user
+- daily or twice-daily schedule, per team
+- website brief page + Telegram push
+- source content is untrusted data (prompt-injection aware)
