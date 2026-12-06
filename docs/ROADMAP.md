@@ -3,7 +3,7 @@
 ## v0.1 — the wedge (now)
 
 - [x] Web dashboard: tasks, overview, weekly summary
-- [x] SQLite persistence
+- [x] PostgreSQL persistence with tenant_id + RLS
 - [x] Telegram bot: `/task`, `/today`, `/done`, `/weekly`
 - [x] Docker Compose
 - [ ] Screenshot + demo GIF in README
@@ -19,15 +19,24 @@
 
 ## v0.3 — AI, optional
 
+- [ ] Pi agent runtime (RPC / one-shot print mode)
+- [ ] Ollama local model provider
+- [ ] Natural-language task capture (draft + confirm)
+- [ ] Daily plan
+- [ ] Weekly narrative from tasks
 - [ ] OpenAI-compatible provider
-- [ ] “Turn this chat into tasks”
-- [ ] Weekly narrative generated from tasks
-- [ ] Bring-your-own model; no data leaves the instance
 
 ## v0.4 — China-friendly connectors
 
 - [ ] WeCom (企业微信) group robot
 - [ ] DingTalk / Feishu webhook
+
+## v0.5 — office assistant
+
+- [ ] Meeting notes → action items
+- [ ] Calendar / email / file search
+- [ ] Customer follow-up and quote drafts
+- [ ] Skills / MCP connector catalog
 - [ ] Chinese UI
 
 ## Non-goals

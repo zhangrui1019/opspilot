@@ -30,6 +30,18 @@ OpsPilot is built around three ideas:
 - Web dashboard for the owner: overview, tasks, weekly report
 - AI assistant (early preview): Pi as the agent runtime, Ollama for local inference
 
+## Where it is going
+
+The task core is the wedge. The assistant will grow into a small **office
+assistant**, not another bloated suite:
+
+- meeting notes → action items
+- calendar / email / Slack / WeCom connectors
+- files and knowledge search
+- customer follow-up and quote drafts
+
+Everything stays local-first, and every write action is confirmed by a human.
+
 ## Quick start
 
 Requires **Node.js 20+** and **PostgreSQL 14+**.

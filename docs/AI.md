@@ -93,3 +93,19 @@ Pi `models.json` for Ollama:
 3. `task.capture` and `weekly.review` in the dashboard
 4. Telegram `/ask` with confirmation buttons
 5. Optional cloud model providers
+
+## Office roadmap
+
+The assistant stays small and composable. New office capabilities should arrive
+as **skills or connectors**, not as a rewrite of the task core:
+
+| Phase | Capability | Form |
+|---|---|---|
+| 1 | task capture, daily plan, weekly review | core AI actions |
+| 2 | meeting notes → action items | skill + file input |
+| 3 | calendar / email / Slack / WeCom | connector |
+| 4 | customer follow-up, quote drafts | skill + CRM/quote tools |
+| 5 | files / knowledge search | MCP tool |
+
+Guardrail: OpsPilot is an **assistant over existing tools**, not a replacement
+for Notion/Feishu/Jobber. Every external write is confirmed by a human.
