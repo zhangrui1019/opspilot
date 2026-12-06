@@ -20,6 +20,7 @@ export interface AppConfig {
   aiWorkerToken?: string;
   aiWorkerConcurrency: number;
   aiWorkerQueueMax: number;
+  briefSchedulerEnabled: boolean;
 }
 
 function parsePort(value: string | undefined): number {
@@ -52,5 +53,6 @@ export const config: AppConfig = {
   aiWorkerUrl: process.env.AI_WORKER_URL || undefined,
   aiWorkerToken: process.env.AI_WORKER_TOKEN || undefined,
   aiWorkerConcurrency: Math.max(1, Number(process.env.AI_WORKER_CONCURRENCY || 1)),
-  aiWorkerQueueMax: Math.max(0, Number(process.env.AI_WORKER_QUEUE_MAX || 10))
+  aiWorkerQueueMax: Math.max(0, Number(process.env.AI_WORKER_QUEUE_MAX || 10)),
+  briefSchedulerEnabled: parseBoolean(process.env.BRIEF_SCHEDULER_ENABLED, false)
 };

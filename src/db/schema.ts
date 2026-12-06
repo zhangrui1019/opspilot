@@ -47,6 +47,58 @@ const schema = `
   );
   CREATE INDEX IF NOT EXISTS idx_files_tenant_task ON files (tenant_id, task_id);
 
+  CREATE TABLE IF NOT EXISTS brief_sources (
+    id bigserial PRIMARY KEY,
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    name text NOT NULL,
+    url text NOT NULL,
+    active boolean NOT NULL DEFAULT true,
+    keywords text NOT NULL DEFAULT '',
+    last_fetch_at timestamptz,
+    last_error text,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS idx_brief_sources_tenant ON brief_sources (tenant_id, active);
+
+  CREATE TABLE IF NOT EXISTS brief_settings (
+    tenant_id uuid PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+    frequency text NOT NULL DEFAULT 'daily',
+    times jsonb NOT NULL DEFAULT '["08:30"]'::jsonb,
+    timezone text NOT NULL DEFAULT 'Asia/Shanghai',
+    max_items integer NOT NULL DEFAULT 10,
+    language text NOT NULL DEFAULT 'zh',
+    channels jsonb NOT NULL DEFAULT '[]'::jsonb,
+    updated_at timestamptz NOT NULL DEFAULT now()
+  );
+
+  CREATE TABLE IF NOT EXISTS brief_items (
+    id bigserial PRIMARY KEY,
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    source_id bigint REFERENCES brief_sources(id) ON DELETE CASCADE,
+    guid text,
+    title text NOT NULL,
+    url text NOT NULL,
+    published_at timestamptz,
+    summary text,
+    hash text NOT NULL,
+    fetched_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, hash)
+  );
+  CREATE INDEX IF NOT EXISTS idx_brief_items_tenant_time ON brief_items (tenant_id, published_at DESC);
+
+  CREATE TABLE IF NOT EXISTS briefs (
+    id bigserial PRIMARY KEY,
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    slot text NOT NULL DEFAULT 'manual',
+    brief_date date NOT NULL DEFAULT CURRENT_DATE,
+    content_json jsonb NOT NULL,
+    generated_at timestamptz NOT NULL DEFAULT now(),
+    pushed_at timestamptz,
+    push_error text,
+    UNIQUE (tenant_id, brief_date, slot)
+  );
+  CREATE INDEX IF NOT EXISTS idx_briefs_tenant_time ON briefs (tenant_id, generated_at DESC);
+
   -- Defense in depth: application queries also filter tenant_id, but RLS
   -- guarantees a forgotten WHERE clause cannot leak another team's rows.
   ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
@@ -60,6 +112,34 @@ const schema = `
   ALTER TABLE files FORCE ROW LEVEL SECURITY;
   DROP POLICY IF EXISTS tenant_isolation ON files;
   CREATE POLICY tenant_isolation ON files
+    USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+  ALTER TABLE brief_sources ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE brief_sources FORCE ROW LEVEL SECURITY;
+  DROP POLICY IF EXISTS tenant_isolation ON brief_sources;
+  CREATE POLICY tenant_isolation ON brief_sources
+    USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+  ALTER TABLE brief_settings ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE brief_settings FORCE ROW LEVEL SECURITY;
+  DROP POLICY IF EXISTS tenant_isolation ON brief_settings;
+  CREATE POLICY tenant_isolation ON brief_settings
+    USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+  ALTER TABLE brief_items ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE brief_items FORCE ROW LEVEL SECURITY;
+  DROP POLICY IF EXISTS tenant_isolation ON brief_items;
+  CREATE POLICY tenant_isolation ON brief_items
+    USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+  ALTER TABLE briefs ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE briefs FORCE ROW LEVEL SECURITY;
+  DROP POLICY IF EXISTS tenant_isolation ON briefs;
+  CREATE POLICY tenant_isolation ON briefs
     USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
     WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 `;

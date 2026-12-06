@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { assertSafeHttpUrl, isPrivateAddress, stripHtml } from './briefs/rss.js';
+import { AppError } from './errors.js';
+import { dueSlot, localDateTime } from './briefs/scheduler.js';
+
+test('blocks localhost and private feed URLs', () => {
+  assert.throws(() => assertSafeHttpUrl('http://localhost/feed'), AppError);
+  assert.throws(() => assertSafeHttpUrl('http://127.0.0.1/feed'), AppError);
+  assert.throws(() => assertSafeHttpUrl('http://192.168.1.10/feed'), AppError);
+  assert.throws(() => assertSafeHttpUrl('file:///etc/passwd'), AppError);
+});
+
+test('allows public http feed URLs', () => {
+  assert.equal(assertSafeHttpUrl('https://example.com/feed.xml').hostname, 'example.com');
+});
+
+test('detects private address ranges', () => {
+  assert.equal(isPrivateAddress('10.0.0.1'), true);
+  assert.equal(isPrivateAddress('172.16.0.1'), true);
+  assert.equal(isPrivateAddress('8.8.8.8'), false);
+});
+
+test('strips markup from feed summaries', () => {
+  assert.equal(stripHtml('<p>Hello <b>world</b></p><script>x</script>'), 'Hello world');
+});
+
+test('computes local date and due slot in a timezone', () => {
+  const now = new Date('2030-01-01T00:30:00.000Z');
+  assert.deepEqual(localDateTime(now, 'Asia/Shanghai'), { date: '2030-01-01', time: '08:30' });
+  const due = dueSlot(now, {
+    frequency: 'daily',
+    times: ['08:30'],
+    timezone: 'Asia/Shanghai',
+    maxItems: 10,
+    language: 'zh',
+    channels: []
+  });
+  assert.deepEqual(due, { slot: 'am', date: '2030-01-01' });
+});

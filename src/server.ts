@@ -15,6 +15,16 @@ import {
 } from './db.js';
 import { generateWeeklyReview } from './ai/weeklyReview.js';
 import { generateTaskDraft } from './ai/taskDraft.js';
+import {
+  createSource,
+  deleteSource,
+  generateBrief,
+  getSettings,
+  latestBrief,
+  listSources,
+  saveSettings
+} from './repositories/briefs.js';
+import { startBriefScheduler } from './briefs/scheduler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
@@ -156,6 +166,81 @@ app.post(
 );
 
 app.post(
+  '/api/briefs/generate',
+  async () => generateBrief(tenantId)
+);
+
+app.get('/api/briefs/latest', async () => ({ brief: await latestBrief(tenantId) }));
+
+app.get('/api/briefs/sources', async () => ({ sources: await listSources(tenantId) }));
+
+app.post(
+  '/api/briefs/sources',
+  {
+    schema: {
+      body: {
+        type: 'object',
+        required: ['name', 'url'],
+        additionalProperties: false,
+        properties: {
+          name: { type: 'string', minLength: 1, maxLength: 80 },
+          url: { type: 'string', minLength: 1, maxLength: 2000 },
+          keywords: { type: 'string', maxLength: 300 }
+        }
+      }
+    }
+  },
+  async (request, reply) => {
+    const body = request.body as { name: string; url: string; keywords?: string };
+    const source = await createSource(tenantId, body);
+    return reply.code(201).send({ source });
+  }
+);
+
+app.delete(
+  '/api/briefs/sources/:id',
+  {
+    schema: {
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string', pattern: '^[0-9]+$' } }
+      }
+    }
+  },
+  async (request, reply) => {
+    const ok = await deleteSource(tenantId, Number((request.params as { id: string }).id));
+    if (!ok) return reply.code(404).send({ error: 'Source not found', code: 'not_found' });
+    return { ok: true };
+  }
+);
+
+app.get('/api/briefs/settings', async () => ({ settings: await getSettings(tenantId) }));
+
+app.put(
+  '/api/briefs/settings',
+  {
+    schema: {
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          frequency: { type: 'string', enum: ['daily', 'twice'] },
+          times: { type: 'array', items: { type: 'string', pattern: '^\\d{2}:\\d{2}$' }, maxItems: 2 },
+          timezone: { type: 'string', maxLength: 64 },
+          maxItems: { type: 'integer', minimum: 5, maximum: 20 },
+          language: { type: 'string', maxLength: 16 },
+          channels: { type: 'array', items: { type: 'string' }, maxItems: 5 }
+        }
+      }
+    }
+  },
+  async (request) => ({
+    settings: await saveSettings(tenantId, request.body as Record<string, never>)
+  })
+);
+
+app.post(
   '/api/tasks/:id/complete',
   {
     schema: {
@@ -180,6 +265,7 @@ app.post(
 
 await app.listen({ port: config.port, host: '0.0.0.0' });
 app.log.info(`OpsPilot web: http://localhost:${config.port}`);
+startBriefScheduler();
 
 if (config.telegramBotToken) {
   startBot(config.telegramBotToken).catch((error) => {
